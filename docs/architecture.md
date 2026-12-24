@@ -24,15 +24,16 @@ flowchart LR
 | --- | --- | --- |
 | `@campus/web` | `apps/web` | App Router 页面、Server Components 数据读取、Route Handlers、认证、订单与后台逻辑、图片处理 |
 | `@campus/realtime` | `apps/realtime` | Socket.IO 鉴权与房间管理、`/health`、`/internal/emit`、可选 Redis Adapter |
-| `@campus/db` | `packages/db` | Drizzle schema、`0000_init.sql` 迁移、种子脚本、连接与环境加载 |
+| `@campus/db` | `packages/db` | Drizzle schema、`0000_init.sql` 与 `0001_community.sql` 迁移、种子脚本、连接与环境加载 |
 | `@campus/shared` | `packages/shared` | 面交状态机、权限判断、Zod 输入模型、常量、价格与文本工具 |
 
 ## 2. 页面与路由
 
 - **认证页**：`/login`、`/register`，左右分栏视觉，演示模式提供买家、卖家、管理员一键登录。
-- **用户端**：`/` 首页、`/listings` 搜索列表、`/listings/[id]` 商品详情、`/sell` 发布、`/sell/[id]` 编辑、`/messages` 与会话页、`/orders` 面交订单、`/me` 个人中心（闲置、收藏、认证）、`/notifications`、`/safety`。
-- **管理后台**：`/admin` 数据概览、`/admin/verifications`、`/admin/listings`、`/admin/reports`、`/admin/users`、`/admin/taxonomy`（分类、公告、敏感词）。
-- **接口**：集中在 `apps/web/src/app/api/**/route.ts`，详见 [api.md](api.md)。
+- **用户端**：`/` 首页（含「校园圈新鲜事」）、`/listings` 搜索列表、`/listings/[id]` 商品详情、`/sell` 发布、`/sell/[id]` 编辑、`/messages` 与会话页、`/orders` 面交订单、`/me` 个人中心（闲置、收藏、认证）、`/notifications`、`/safety`。
+- **校园圈**：`/community` 瀑布流发现页、`/community/[id]` 笔记详情、`/community/new` 发布笔记、`/community/[id]/edit` 编辑笔记、`/community/user/[id]` 同学主页（笔记与在售闲置）。
+- **管理后台**：`/admin` 数据概览、`/admin/verifications`、`/admin/listings`、`/admin/community` 校园圈管理、`/admin/reports`、`/admin/users`、`/admin/taxonomy`（分类、公告、敏感词）。
+- **接口**：集中在 `apps/web/src/app/api/**/route.ts`，共 44 个 Route Handler，详见 [api.md](api.md)。
 
 读多写少页面使用 Server Components 直接查询数据库；写操作通过客户端组件调用 Route Handlers，统一返回 `{ ok, data }` 或 `{ ok: false, error }`。
 
@@ -84,16 +85,46 @@ stateDiagram-v2
 
 ## 7. 内容治理与后台
 
-- **举报**：支持举报商品、用户与消息，原因枚举为 `prohibited / fake / harassment / spam / other`；同一举报人对同一目标存在待处理举报时返回 409。
+- **举报**：支持举报商品、用户、消息、笔记与评论，原因枚举为 `prohibited / fake / harassment / spam / other`；同一举报人对同一目标存在待处理举报时返回 409。
 - **管理员处置**：
   - 认证审核通过/驳回，写入通知与审计日志。
   - 商品下架/恢复，记录原因。
-  - 举报驳回、下架商品并结案、下架并封禁卖家；结案后不可重复处理。
+  - 举报驳回、下架商品/隐藏笔记/隐藏评论并结案、下架并封禁卖家/封禁作者；结案后不可重复处理。封禁用户时同时隐藏其全部已发布笔记。
+  - 校园圈管理页支持隐藏、恢复与删除笔记，所有操作写入审计日志并通知被隐藏内容的作者。
   - 用户封禁/解封，被封禁用户登录与既有会话立即失效。
   - 分类新增/启停、公告发布/删除、敏感词新增/删除。
 - **审计日志**：所有管理员写操作写入 `audit_logs`，后台概览展示最近操作记录。
 
-## 8. 存储与环境变量
+## 8. 校园圈内容社区
+
+- **数据模型**：新增 `posts`、`post_images`、`post_likes`、`post_favorites`、`post_comments`、`user_follows` 六张表；`posts.category` 为 `study / work / daily / social / market`，`status` 为 `published / hidden`；`post_images` 保存图片宽高用于瀑布流按原始比例占位，避免加载时跳动。
+- **动态流与分页**：
+  - `/community` 由 Server Component 读取首屏参数并直接查询第一页，`CommunityFeed` 客户端组件使用 `IntersectionObserver` 滚动加载后续分页。
+  - 游标编码为 `createdAt毫秒:postId`（`@campus/shared` 的 `encodePostCursor` / `decodePostCursor`），查询条件为 `created_at < cursorTime OR (created_at = cursorTime AND id < cursorId)`，按 `created_at DESC, id DESC` 排序，避免翻页重复。
+  - 支持 `tab=discover|following`、`category`、`q` 组合筛选；关注流通过 `user_follows` 子查询只展示已关注作者且状态正常的笔记；未登录访客的关注流返回空列表。
+  - 每页最多 24 条、默认 12 条；批量查询图片、当前用户点赞/收藏集合与关联闲置摘要，避免 N+1。
+- **瀑布流卡片与详情**：
+  - 发现页使用 CSS multi-column 瀑布流：移动端 2 列、平板 3 列、桌面 4 列，卡片 `break-inside-avoid` 并依据图片宽高设置 `aspect-ratio`。
+  - 笔记详情桌面端左图右文、移动端上图下文；`PostGallery` 支持触摸横向滑动、按钮切换、指示点与计数；关联闲置卡片展示价格与状态并链接 `/listings/[id]`。
+  - 页面上方工具栏与移动端底栏同步入口：移动端底栏为 首页 / 校园圈 / ＋ / 消息 / 我的，在 `/community` 下中央按钮进入发布笔记，其余路径进入发布闲置；桌面导航与页脚增加校园圈入口。
+- **发布与编辑**：
+  - 图片复用 `POST /api/upload`（服务端转 WebP），前端读取原图宽高后随笔记提交 1–6 张图片与宽高；支持移除与设为封面。
+  - `postInputSchema` 校验标题 2–30 字、正文 10–1000 字、分类、校区、图片数量与 URL；服务端仅接受 `/api/files/` 与 `/demo/` 站内图片地址。
+  - 只有「闲置」分类可以关联商品，且关联商品必须属于当前用户并处于 `active` 状态；`posts.listing_id` 外键在商品删除时 `SET NULL`。
+  - 发布与编辑均接入敏感词拦截；发布限流为每用户 10 分钟 8 条笔记。
+  - 闲置详情页给卖家提供「分享到校园圈」入口，携带 `listingId` 预填标题、封面与关联商品。
+- **互动一致性**：
+  - 点赞、收藏在事务中先对 `posts` 对应行 `SELECT ... FOR UPDATE`，再检查联合主键是否存在并更新计数；重复点赞/取消与重复收藏/取消保持幂等。
+  - 评论支持发表与软删除（`status=hidden`），评论数在同一事务中增减；`post_comments` 首版为一级评论。
+  - 关注使用 `(follower_id, following_id)` 联合主键防重，禁止关注自己；关注流实时读取关系表。
+  - 通知新增 `post_like`、`post_comment`、`follow` 三类，仅对非本人操作发送；通知图标与链接在通知中心统一渲染。
+- **治理与权限**：
+  - 未登录访客可浏览发现页、详情、评论与用户主页；发布、编辑、删除、点赞、收藏、评论、关注、举报需要登录，401 时前端跳转登录页并携带 `next` 返回路径。
+  - 笔记仅作者可编辑；删除允许作者或管理员；评论允许评论作者、笔记作者或管理员删除/隐藏。
+  - 笔记与评论举报进入统一 `reports` 表（`target_type` 扩展 `post`、`comment`），管理员举报页可查看内容摘要并执行隐藏并结案、封禁作者或驳回；被隐藏内容立即从公开流与详情中消失。
+- **演示素材**：校园圈 16 张场景图片位于 `apps/web/public/demo/community`，压缩为 WebP 并记录在 `apps/web/public/demo/real/CREDITS.md` 的校园圈章节；17 条种子笔记覆盖学习、工作、日常、交友与闲置分类，含 27 条评论、点赞收藏与关注关系。
+
+## 9. 存储与环境变量
 
 | 变量 | 说明 |
 | --- | --- |
@@ -108,7 +139,7 @@ stateDiagram-v2
 
 Web 与 Realtime 启动时通过 `loadRootEnv()` 从 `process.cwd()` 向上查找仓库根目录并加载根 `.env`，容器环境直接使用注入的环境变量。
 
-## 9. 与原计划的实现差异
+## 10. 与原计划的实现差异
 
 为在有限时间内交付可运行、可测试的完整闭环，部分实现相对计划做了等价或更轻量的调整：
 
@@ -121,3 +152,5 @@ Web 与 Realtime 启动时通过 `loadRootEnv()` 从 `process.cwd()` 向上查�
 | 认证审核证明材料上传 | 学号、学校与备注文本审核 | 避免收集敏感证件图片，降低隐私风险 |
 | MySQL 8.4 | 本地验证使用 MySQL 8.0.42；Docker 使用 8.4 | 本机环境限制；两者均兼容 ngram 全文索引 |
 | `docker compose up` 实机验证 | 已提供 Compose/Dockerfile/Caddy/CI，本机无 Docker 未实际执行 | 运行环境无 Docker，已通过无数据库构建与本地进程同构验证 |
+| 校园圈推荐算法 | 发现流按发布时间倒序，关注流按关注关系过滤 | 首版优先保证分页稳定与实现可解释，不引入离线推荐 |
+| 评论楼中楼与 @ 提醒 | 一级评论 + 敏感词拦截 + 通知作者 | 控制范围与治理复杂度，保留后续扩展空间 |

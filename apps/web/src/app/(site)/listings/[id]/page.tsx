@@ -8,6 +8,7 @@ import {
   Heart,
   MapPin,
   Pencil,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -218,6 +219,11 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
                     <Pencil className="h-4 w-4" /> 编辑这件闲置
                   </ButtonLink>
                 )}
+                {listing.status === "active" ? (
+                  <ButtonLink href={`/community/new?listingId=${listing.id}`} variant="outline" size="lg" className="w-full">
+                    <Share2 className="h-4 w-4" /> 分享到校园圈
+                  </ButtonLink>
+                ) : null}
                 <ButtonLink href="/me/listings" variant="outline" size="lg" className="w-full">
                   <Store className="h-4 w-4" /> 管理我的闲置
                 </ButtonLink>

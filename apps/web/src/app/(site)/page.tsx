@@ -7,6 +7,7 @@ import {
   BellRing,
   CalendarClock,
   ChevronRight,
+  Compass,
   Handshake,
   MessageCircleMore,
   Search,
@@ -16,14 +17,18 @@ import {
 } from "lucide-react";
 import { announcements as announcementsTable, getDb, listings as listingsTable, users as usersTable } from "@campus/db";
 import { formatPrice } from "@campus/shared";
+import { getCurrentUser } from "@/lib/auth";
+import { getCommunityPosts } from "@/lib/community";
 import { getCategories, getListingCards } from "@/lib/listings";
+import { PostCard } from "@/components/community/post-card";
 import { ButtonLink } from "@/components/ui/button";
 import { CategoryIcon } from "@/components/site/category-icon";
 import { ListingGrid } from "@/components/site/listing-card";
 
 export default async function HomePage() {
   const db = getDb();
-  const [categories, latest, hot, notices, soldRows, verifiedRows] = await Promise.all([
+  const user = await getCurrentUser();
+  const [categories, latest, hot, notices, soldRows, verifiedRows, communityFeed] = await Promise.all([
     getCategories(true),
     getListingCards({ sort: "latest", pageSize: 12 }),
     getListingCards({ sort: "hot", pageSize: 4 }),
@@ -36,6 +41,7 @@ export default async function HomePage() {
       .select({ count: sql<number>`count(*)` })
       .from(usersTable)
       .where(and(eq(usersTable.verificationStatus, "verified"), eq(usersTable.status, "active"))),
+    getCommunityPosts({ limit: 4 }, user?.id),
   ]);
 
   const activeCount = latest.total;
@@ -266,6 +272,30 @@ export default async function HomePage() {
           <ListingGrid items={featured} className="md:grid-cols-2 lg:grid-cols-4" />
         ) : (
           <div className="surface p-10 text-center text-sm text-ink-muted">还没有闲置，来发布第一件吧。</div>
+        )}
+      </section>
+
+      <section className="container-page mt-12 sm:mt-16">
+        <div className="mb-5 flex items-end justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-forest-600">
+              <Compass className="h-3.5 w-3.5" /> Campus circle
+            </div>
+            <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-[1.75rem]">校园圈新鲜事</h2>
+            <p className="mt-1.5 text-sm text-ink-muted">学习经验、实习日常、食堂探店和正在出清的好物，都在同学们的分享里。</p>
+          </div>
+          <Link href="/community" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-forest-700 hover:text-forest-900">
+            去刷校园圈 <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
+        {communityFeed.items.length > 0 ? (
+          <div className="columns-2 gap-3 sm:gap-4 lg:columns-4">
+            {communityFeed.items.map((post, index) => (
+              <PostCard key={post.id} post={post} priority={index < 2} />
+            ))}
+          </div>
+        ) : (
+          <div className="surface p-10 text-center text-sm text-ink-muted">校园圈还没有笔记，去发布第一条吧。</div>
         )}
       </section>
 

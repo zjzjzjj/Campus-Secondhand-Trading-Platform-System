@@ -1,6 +1,6 @@
 # 数据模型与 ER 图
 
-数据库共 18 张表，使用 MySQL 8、InnoDB、`utf8mb4` 字符集。迁移文件位于 `packages/db/drizzle/0000_init.sql`，并在末尾追加了 `listings` 的 ngram 全文索引 `listings_fulltext_idx`。
+数据库共 24 张表，使用 MySQL 8、InnoDB、`utf8mb4` 字符集。迁移文件位于 `packages/db/drizzle/0000_init.sql`（首版 18 张表，并在末尾追加了 `listings` 的 ngram 全文索引 `listings_fulltext_idx`）与 `0001_community.sql`（校园圈 6 张表与 `reports.target_type` 扩展）。
 
 ## ER 图
 
@@ -204,7 +204,7 @@ erDiagram
   }
 ```
 
-> 说明：`verification_codes` 通过邮箱与用户关联，未设置外键；`reports.target_id` 为多态引用，按 `target_type` 指向商品、用户或消息，因此未建立物理外键。具体列名与约束以 `packages/db/src/schema.ts` 和 `packages/db/drizzle/0000_init.sql` 为准。
+> 说明：`verification_codes` 通过邮箱与用户关联，未设置外键；`reports.target_id` 为多态引用，按 `target_type` 指向商品、用户、消息、笔记或评论，因此未建立物理外键。具体列名与约束以 `packages/db/src/schema.ts` 与 `packages/db/drizzle/` 下的迁移为准。校园圈 6 张表的结构与关系见文末「校园圈数据表」章节。
 
 ## 表职责速览
 
@@ -215,11 +215,90 @@ erDiagram
 | 商品 | `categories`、`listings`、`listing_images`、`favorites`、`recent_views` | 收藏 `(user_id, listing_id)` 唯一；全文索引覆盖标题与描述 |
 | 沟通 | `conversations`、`messages` | 会话绑定商品与买卖双方，维护双方未读数 |
 | 面交 | `meetup_orders`、`reviews` | 评价 `(order_id, reviewer_id)` 唯一；活跃订单唯一性由事务行锁保证 |
-| 治理 | `reports`、`sensitive_words`、`audit_logs` | 敏感词唯一；管理员操作留痕 |
+| 治理 | `reports`、`sensitive_words`、`audit_logs` | 敏感词唯一；管理员操作留痕；举报目标类型支持 `listing / user / message / post / comment` |
 | 通知 | `notifications`、`announcements` | 通知读取时间，公告发布状态 |
+| 校园圈 | `posts`、`post_images`、`post_likes`、`post_favorites`、`post_comments`、`user_follows` | 笔记按状态与时间索引；图片保存宽高；点赞/收藏/关注使用联合主键防重；评论软隐藏 |
 
 ## 索引与并发设计
 
 - `listings` 建有 ngram 全文索引 `listings_fulltext_idx(title, description)`，用于中文关键词检索。
 - `meetup_orders` 建有 `listing_id`、`buyer_id`、`seller_id`、`status` 索引；业务层在事务中使用 `SELECT ... FOR UPDATE` 锁定商品行并按状态检查活跃订单，避免并发重复预约。曾尝试用 STORED 生成列做唯一活跃订单约束，但 MySQL 不支持该表上的生成列组合外键，已移除并改用事务行锁。
+- 校园圈 `posts` 建有 `(status, created_at)`、`(category, status, created_at)`、`(author_id, created_at)`、`(listing_id)` 索引，配合 `created_at + id` 游标分页；点赞、收藏与评论计数在事务中通过锁定 `posts` 行更新，联合主键保证重复操作幂等。
 - 迁移与种子数据通过 `pnpm db:migrate`、`pnpm db:seed` 执行，种子脚本会按固定顺序清空并重建演示数据。
+
+## 校园圈数据表
+
+`0001_community.sql` 在原有 18 张表基础上新增 6 张表和 1 处枚举调整：
+
+```mermaid
+erDiagram
+  users ||--o{ posts : "发布(author_id)"
+  users ||--o{ post_likes : "点赞"
+  users ||--o{ post_favorites : "收藏"
+  users ||--o{ post_comments : "评论"
+  users ||--o{ user_follows : "关注(follower_id / following_id)"
+  posts ||--o{ post_images : "图片"
+  posts ||--o{ post_likes : "被点赞"
+  posts ||--o{ post_favorites : "被收藏"
+  posts ||--o{ post_comments : "评论"
+  listings ||--o{ posts : "关联闲置(listing_id, SET NULL)"
+
+  posts {
+    varchar id PK
+    varchar author_id FK
+    varchar title
+    text content
+    enum category "study | work | daily | social | market"
+    varchar campus_area
+    varchar listing_id FK
+    int like_count
+    int favorite_count
+    int comment_count
+    int view_count
+    enum status "published | hidden"
+    timestamp created_at
+    timestamp updated_at
+  }
+  post_images {
+    varchar id PK
+    varchar post_id FK
+    varchar url
+    int width
+    int height
+    int sort_order
+  }
+  post_likes {
+    varchar post_id PK,FK
+    varchar user_id PK,FK
+    timestamp created_at
+  }
+  post_favorites {
+    varchar post_id PK,FK
+    varchar user_id PK,FK
+    timestamp created_at
+  }
+  post_comments {
+    varchar id PK
+    varchar post_id FK
+    varchar author_id FK
+    varchar content
+    enum status "visible | hidden"
+    timestamp created_at
+  }
+  user_follows {
+    varchar follower_id PK,FK
+    varchar following_id PK,FK
+    timestamp created_at
+  }
+```
+
+| 表 | 关键字段与约束 | 说明 |
+| --- | --- | --- |
+| `posts` | `author_id` 外键级联；`listing_id` 外键 `SET NULL`；`category` 五类；`status` 为 `published / hidden` | 笔记主表，同时保存点赞、收藏、评论与浏览计数 |
+| `post_images` | `post_id` 外键级联；`(post_id, sort_order)` 索引 | 保存图片 URL、原始宽高与顺序，`sort_order=0` 为封面 |
+| `post_likes` | 联合主键 `(post_id, user_id)`；`(user_id, created_at)` 索引 | 点赞去重与当前用户点赞态查询 |
+| `post_favorites` | 联合主键 `(post_id, user_id)`；`(user_id, created_at)` 索引 | 收藏去重与当前用户收藏态查询 |
+| `post_comments` | `post_id`、`author_id` 外键级联；`(post_id, status, created_at)` 索引 | 一级评论，删除采用 `hidden` 软删除并同步减少评论数 |
+| `user_follows` | 联合主键 `(follower_id, following_id)`；`(following_id, created_at)` 索引 | 关注关系，接口层禁止关注自己 |
+
+`reports.target_type` 枚举同步扩展为 `listing / user / message / post / comment`；`notifications.type` 为字符串列，新增 `post_like`、`post_comment`、`follow` 三类，无需变更表结构。

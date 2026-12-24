@@ -121,10 +121,44 @@ export const handoverCodeSchema = z.object({
 });
 
 export const reportCreateSchema = z.object({
-  targetType: z.enum(["listing", "user", "message"]),
+  targetType: z.enum(["listing", "user", "message", "post", "comment"]),
   targetId: z.string().min(1),
   reason: z.enum(["prohibited", "fake", "harassment", "spam", "other"]),
   detail: z.string().trim().max(300, "补充说明最多 300 字").optional().default(""),
+});
+
+export const postImageItemSchema = z.object({
+  url: z.string().trim().min(1, "图片地址不能为空").max(500),
+  width: z.coerce.number().int().min(1).max(20000).default(1200),
+  height: z.coerce.number().int().min(1).max(20000).default(1600),
+});
+
+export const postInputSchema = z.object({
+  title: z.string().trim().min(2, "标题至少 2 个字").max(30, "标题最多 30 个字"),
+  content: z
+    .string()
+    .trim()
+    .min(10, "正文至少写 10 个字，和大家多分享一点")
+    .max(1000, "正文最多 1000 个字"),
+  category: z.enum(["study", "work", "daily", "social", "market"]),
+  campusArea: z.string().trim().min(1, "请选择校区区域").max(30),
+  listingId: z.preprocess(
+    (value) => (value === "" || value === undefined ? null : value),
+    z.string().trim().max(36).nullable(),
+  ),
+  images: z
+    .array(postImageItemSchema)
+    .min(1, "至少上传一张图片")
+    .max(6, "最多上传 6 张图片"),
+});
+
+export const postCommentSchema = z.object({
+  content: z.string().trim().min(1, "评论不能为空").max(300, "评论最多 300 个字"),
+});
+
+export const adminPostVisibilitySchema = z.object({
+  action: z.enum(["hide", "restore"]),
+  note: z.string().trim().max(200).optional().default(""),
 });
 
 export const adminVerificationSchema = z.object({

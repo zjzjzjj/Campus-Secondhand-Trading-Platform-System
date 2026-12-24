@@ -11,8 +11,17 @@ export function ReportActions({ reportId, targetType }: { reportId: string; targ
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
+  const takedownLabel =
+    targetType === "listing"
+      ? "下架商品"
+      : targetType === "post"
+        ? "隐藏笔记"
+        : targetType === "comment"
+          ? "隐藏评论"
+          : "隐藏内容";
+
   async function run(action: "takedown" | "ban" | "dismiss") {
-    const label = action === "takedown" ? "下架商品" : action === "ban" ? "封禁相关账号" : "驳回举报";
+    const label = action === "takedown" ? takedownLabel : action === "ban" ? "封禁相关账号" : "驳回举报";
     if (!window.confirm(`确定执行「${label}」吗？该操作会写入审计日志。`)) return;
     setBusy(action);
     try {
@@ -44,13 +53,13 @@ export function ReportActions({ reportId, targetType }: { reportId: string; targ
         className="mt-2 h-9 bg-paper text-xs"
       />
       <div className="mt-2.5 flex flex-wrap gap-2">
-        {targetType === "listing" ? (
+        {["listing", "post", "comment"].includes(targetType) ? (
           <Button type="button" size="sm" variant="danger" loading={busy === "takedown"} disabled={Boolean(busy)} onClick={() => run("takedown")}>
-            下架商品并结案
+            {takedownLabel}并结案
           </Button>
         ) : null}
         <Button type="button" size="sm" variant="primary" loading={busy === "ban"} disabled={Boolean(busy)} onClick={() => run("ban")}>
-          {targetType === "listing" ? "下架并封禁卖家" : "封禁相关账号"}
+          {targetType === "listing" ? "下架并封禁卖家" : targetType === "post" || targetType === "comment" ? "封禁作者账号" : "封禁相关账号"}
         </Button>
         <Button type="button" size="sm" variant="outline" loading={busy === "dismiss"} disabled={Boolean(busy)} onClick={() => run("dismiss")}>
           驳回举报

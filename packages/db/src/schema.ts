@@ -188,6 +188,121 @@ export const recentViews = mysqlTable(
   (table) => [primaryKey({ columns: [table.userId, table.listingId] })],
 );
 
+export const posts = mysqlTable(
+  "posts",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    authorId: varchar("author_id", { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 60 }).notNull(),
+    content: text("content").notNull(),
+    category: mysqlEnum("category", ["study", "work", "daily", "social", "market"]).notNull(),
+    campusArea: varchar("campus_area", { length: 60 }).notNull(),
+    listingId: varchar("listing_id", { length: 36 }).references(() => listings.id, { onDelete: "set null" }),
+    likeCount: int("like_count").notNull().default(0),
+    favoriteCount: int("favorite_count").notNull().default(0),
+    commentCount: int("comment_count").notNull().default(0),
+    viewCount: int("view_count").notNull().default(0),
+    status: mysqlEnum("status", ["published", "hidden"]).notNull().default("published"),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("posts_status_created_idx").on(table.status, table.createdAt),
+    index("posts_category_created_idx").on(table.category, table.status, table.createdAt),
+    index("posts_author_created_idx").on(table.authorId, table.createdAt),
+    index("posts_listing_idx").on(table.listingId),
+  ],
+);
+
+export const postImages = mysqlTable(
+  "post_images",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    postId: varchar("post_id", { length: 36 })
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    url: varchar("url", { length: 500 }).notNull(),
+    width: int("width").notNull().default(1200),
+    height: int("height").notNull().default(1600),
+    sortOrder: int("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [index("post_images_post_idx").on(table.postId, table.sortOrder)],
+);
+
+export const postLikes = mysqlTable(
+  "post_likes",
+  {
+    postId: varchar("post_id", { length: 36 })
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.postId, table.userId] }),
+    index("post_likes_user_idx").on(table.userId, table.createdAt),
+  ],
+);
+
+export const postFavorites = mysqlTable(
+  "post_favorites",
+  {
+    postId: varchar("post_id", { length: 36 })
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.postId, table.userId] }),
+    index("post_favorites_user_idx").on(table.userId, table.createdAt),
+  ],
+);
+
+export const postComments = mysqlTable(
+  "post_comments",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    postId: varchar("post_id", { length: 36 })
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    authorId: varchar("author_id", { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    content: varchar("content", { length: 300 }).notNull(),
+    status: mysqlEnum("status", ["visible", "hidden"]).notNull().default("visible"),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [index("post_comments_post_idx").on(table.postId, table.status, table.createdAt)],
+);
+
+export const userFollows = mysqlTable(
+  "user_follows",
+  {
+    followerId: varchar("follower_id", { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    followingId: varchar("following_id", { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.followerId, table.followingId] }),
+    index("user_follows_following_idx").on(table.followingId, table.createdAt),
+  ],
+);
+
 export const conversations = mysqlTable(
   "conversations",
   {
@@ -304,7 +419,7 @@ export const reports = mysqlTable(
     reporterId: varchar("reporter_id", { length: 36 })
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    targetType: mysqlEnum("target_type", ["listing", "user", "message"]).notNull(),
+    targetType: mysqlEnum("target_type", ["listing", "user", "message", "post", "comment"]).notNull(),
     targetId: varchar("target_id", { length: 36 }).notNull(),
     reason: varchar("reason", { length: 30 }).notNull(),
     detail: varchar("detail", { length: 300 }),
@@ -378,3 +493,7 @@ export type Report = typeof reports.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type Announcement = typeof announcements.$inferSelect;
 export type CampusVerification = typeof campusVerifications.$inferSelect;
+export type Post = typeof posts.$inferSelect;
+export type PostImage = typeof postImages.$inferSelect;
+export type PostComment = typeof postComments.$inferSelect;
+export type UserFollow = typeof userFollows.$inferSelect;

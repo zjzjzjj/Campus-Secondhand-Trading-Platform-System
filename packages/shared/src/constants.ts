@@ -90,3 +90,31 @@ export const CONDITIONS = LISTING_CONDITIONS.map((item) => item.value) as [
 
 export const MAX_LISTING_IMAGES = 6;
 export const PAGE_SIZE = 12;
+
+export const POST_CATEGORIES = [
+  { value: "study", label: "学习", hint: "课程笔记、备考打卡、书单和自习日常" },
+  { value: "work", label: "工作", hint: "实习、求职、作品集和职场新鲜事" },
+  { value: "daily", label: "日常", hint: "食堂探店、校园风景和宿舍生活" },
+  { value: "social", label: "交友", hint: "找搭子、社团活动和同好交流" },
+  { value: "market", label: "闲置", hint: "晒出好物并关联在售闲置，让同学直接看到" },
+] as const;
+
+export type PostCategory = (typeof POST_CATEGORIES)[number]["value"];
+
+export const POST_CATEGORY_LABEL: Record<string, string> = Object.fromEntries(
+  POST_CATEGORIES.map((item) => [item.value, item.label]),
+);
+
+export const POST_CATEGORY_HINT: Record<string, string> = Object.fromEntries(
+  POST_CATEGORIES.map((item) => [item.value, item.hint]),
+);
+
+export const POST_CATEGORY_VALUES = POST_CATEGORIES.map((item) => item.value) as [
+  PostCategory,
+  ...PostCategory[],
+];
+
+export const MAX_POST_IMAGES = 6;
+export const MAX_POST_TITLE = 30;
+export const MAX_POST_CONTENT = 1000;
+export const POST_PAGE_SIZE = 12;

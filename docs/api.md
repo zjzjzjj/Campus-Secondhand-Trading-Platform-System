@@ -1,6 +1,6 @@
 # REST 接口说明
 
-所有接口位于 `apps/web/src/app/api` 下。响应统一为 JSON：
+所有接口位于 `apps/web/src/app/api` 下，共 44 个 Route Handler。响应统一为 JSON：
 
 ```json
 { "ok": true, "data": { } }
@@ -47,6 +47,25 @@
 
 收藏通过 `POST /api/listings/[id]/favorite` 切换；收藏列表、最近浏览与是否已收藏状态由页面 Server Components 直接读取数据库渲染。
 
+## 校园圈
+
+| 方法 | 路径 | 权限 | 说明 | 请求体 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/community/posts` | 公开 | 瀑布流与筛选；查询参数 `tab=discover\|following`、`category`、`q`、`cursor`、`limit`（默认 12，最大 24）；返回 `{ items, nextCursor, hasMore }` | — |
+| POST | `/api/community/posts` | 登录 | 发布笔记；每用户 10 分钟最多 8 条；敏感词命中返回 422 | `{ title, content, category, campusArea, listingId?, images: [{ url, width, height }] }` |
+| GET | `/api/community/posts/[id]` | 公开 | 笔记详情、图片、作者、关联闲置、当前用户点赞/收藏/关注状态；已隐藏或删除返回 404 | — |
+| PATCH | `/api/community/posts/[id]` | 作者 | 编辑笔记，字段同发布；已隐藏笔记暂不可编辑 | 同 POST |
+| DELETE | `/api/community/posts/[id]` | 作者/管理员 | 删除笔记，级联删除图片、点赞、收藏与评论 | — |
+| POST / DELETE | `/api/community/posts/[id]/like` | 登录 | 点赞 / 取消点赞；幂等，返回 `{ liked, likeCount }` | — |
+| POST / DELETE | `/api/community/posts/[id]/favorite` | 登录 | 收藏 / 取消收藏；幂等，返回 `{ favorited, favoriteCount }` | — |
+| GET | `/api/community/posts/[id]/comments` | 公开 | 返回可见评论列表与当前用户的 `canDelete` 标记 | — |
+| POST | `/api/community/posts/[id]/comments` | 登录 | 发表评论；每用户每分钟最多 20 条；敏感词返回 422，通知笔记作者 | `{ content }`（1–300 字） |
+| DELETE | `/api/community/comments/[id]` | 评论作者/笔记作者/管理员 | 软删除评论并减少评论计数 | — |
+| GET | `/api/community/users/[id]` | 公开 | 用户主页资料、笔记数、关注/粉丝数与笔记卡片列表 | — |
+| POST / DELETE | `/api/community/users/[id]/follow` | 登录 | 关注 / 取消关注；禁止关注自己；返回 `{ following, followerCount }` | — |
+
+`postInputSchema` 关键约束：`title` 2–30 字、`content` 10–1000 字、`category` 取 `study / work / daily / social / market`、`campusArea` 必填、`images` 1–6 张且地址仅允许 `/api/files/` 或 `/demo/` 站内路径。只有 `category=market` 可携带 `listingId`，且关联商品必须属于当前用户并处于 `active` 状态。游标为 `createdAt毫秒:postId`，由 `@campus/shared` 的 `encodePostCursor` / `decodePostCursor` 校验，非法游标将被忽略并按第一页返回。
+
 ## 聊天
 
 | 方法 | 路径 | 权限 | 说明 | 请求体 |
@@ -76,7 +95,7 @@
 
 | 方法 | 路径 | 权限 | 说明 | 请求体 |
 | --- | --- | --- | --- | --- |
-| POST | `/api/reports` | 登录 | 举报商品/用户/消息，返回新举报 `id` | `{ targetType, targetId, reason, detail? }` |
+| POST | `/api/reports` | 登录 | 举报商品/用户/消息/笔记/评论，返回新举报 `id`；不能举报自己的笔记或评论 | `{ targetType: "listing" \| "user" \| "message" \| "post" \| "comment", targetId, reason, detail? }` |
 | POST | `/api/notifications/[id]/read` | 登录 | 标记单条通知已读 | — |
 | POST | `/api/notifications/read-all` | 登录 | 全部通知已读 | — |
 
@@ -89,7 +108,9 @@
 | GET | `/api/admin/verifications` | 认证申请列表；`?status=pending` 过滤待审核 | — |
 | POST | `/api/admin/verifications/[id]` | 审核认证 | `{ action: "approve" \| "reject", note? }` |
 | POST | `/api/admin/listings/[id]` | 下架或恢复商品 | `{ action: "remove" \| "restore", note? }` |
-| POST | `/api/admin/reports/[id]` | 处理举报 | `{ action: "dismiss" \| "takedown" \| "ban", note? }` |
+| POST | `/api/admin/community/[id]` | 隐藏或恢复校园圈笔记，写入审计日志并通知作者 | `{ action: "hide" \| "restore", note? }` |
+| DELETE | `/api/admin/community/[id]` | 彻底删除笔记，写入审计日志 | — |
+| POST | `/api/admin/reports/[id]` | 处理举报；`takedown` 对商品下架、对笔记/评论隐藏，`ban` 封禁相关作者并隐藏其全部笔记 | `{ action: "dismiss" \| "takedown" \| "ban", note? }` |
 | POST | `/api/admin/users/[id]` | 封禁或解封用户 | `{ action: "ban" \| "unban", note? }` |
 | POST | `/api/admin/categories` | 新增分类 | `{ name, icon?, color? }` |
 | PATCH | `/api/admin/categories/[id]` | 启用/停用分类 | `{ isActive: boolean }` |
@@ -98,7 +119,7 @@
 | POST | `/api/admin/sensitive-words` | 新增敏感词 | `{ word }` |
 | DELETE | `/api/admin/sensitive-words/[id]` | 删除敏感词 | — |
 
-管理操作成功后会写入 `audit_logs`；对已结案举报再次处理返回 409。
+管理操作成功后会写入 `audit_logs`；对已结案举报再次处理返回 409。举报 `post` 或 `comment` 时，`takedown` 分别将笔记状态置为 `hidden`、评论状态置为 `hidden` 并同步减少计数；被封禁用户的全部已发布笔记会一并隐藏。
 
 ## AI 发布助手
 

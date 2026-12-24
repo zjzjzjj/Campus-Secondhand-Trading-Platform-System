@@ -36,3 +36,26 @@
 | `kindle-paperwhite.webp` | Kindle Paperwhite 4 | Pixabay 免费图片：<https://pixabay.com/ro/photos/aprinde-e-carte-cititor-comprimat-6162581/> | Pixabay License |
 
 > 上述商品名称仅用于校园二手场景演示，图片中的品牌与型号可能与演示商品文案存在差异，不代表真实在售商品或品牌背书。
+
+## 校园圈演示图片
+
+`apps/web/public/demo/community` 下的 16 张 WebP 图片用于“校园圈”学习、工作、日常与交友笔记展示，同样来自公开网络图片，**仅用于非商业的课程与作品集演示，版权归原作者所有**。所有原图均经旋转校正并压缩至最大边 1600px 以内，其中 `study-notes.webp` 与 `dorm-desk.webp` 裁去底部水印区域。
+
+| 文件 | 使用场景 | 来源 | 说明 |
+| --- | --- | --- | --- |
+| `library-window.webp` | 图书馆靠窗自习位 | 潮新闻《校馆弦歌》：<https://tidenews.com.cn/news.html?id=3558034&top_id=3558096> | 图书馆沿窗座位配图，仅作演示 |
+| `library-study.webp` | 考研书桌与台灯 | 搜狐《考研冲刺进行时》：<https://m.sohu.com/a/957983435_121124333/> | 媒体文章配图，仅作演示 |
+| `cozy-library.webp` | 图书馆窗边阅读角 | 新浪《午后图书馆静》：<https://k.sina.cn/article_1774259814_69c10e66019014vxb.html> | 已压缩为 WebP |
+| `study-notes.webp` | 期末复习书桌 | 今日头条文章配图：<http://m.toutiao.com/group/6740133894995051022/> | 已裁去底部水印，仅作演示 |
+| `sketchbook.webp` | 设计作品集速写本 | Dreamstime 素材预览：<https://www.dreamstime.com/photos-images/sketchbook-open.html> | 素材预览图，仅作演示 |
+| `office-desk.webp` | 实习工位日常 | 51miz 办公桌素材：<https://m.51miz.com/so-tupian/3629890.html> | 素材预览图，仅作演示 |
+| `presentation.webp` | 小组汇报现场 | Augusta University 校园新闻：<https://jagwire.augusta.edu/students-engage-local-nonprofits-through-service-learning-projects/> | 校园新闻配图，仅作演示 |
+| `laptop-desk.webp` | 工科生写报告的书桌 | Vecteezy 免费图片：<https://www.vecteezy.com/free-photos/wood-desk-office?page=11> | Vecteezy Free License |
+| `canteen.webp` | 食堂窗口测评 | 食堂餐食图集：<https://ecywang.com/pic/%E9%A3%9F%E5%A0%82%E9%A4%90%E9%A3%9F/> | 公开餐食实拍，仅作演示 |
+| `canteen-2.webp` | 食堂餐盘配图 | 今日头条文章配图：<http://www.toutiao.com/a6601431928715346445> | 公开餐食实拍，仅作演示 |
+| `campus-sunset.webp` | 傍晚操场散步 | 视觉中国校园操场素材预览：<https://www.vcg.com/creative-image/xiaoyuancaochang/> | 素材预览图，仅作演示 |
+| `dorm-desk.webp` | 宿舍桌面改造 | 今日头条《长沙高校宿舍桌面改造指南》：<http://m.toutiao.com/group/7648996968919794185/> | 已裁去底部水印，仅作演示 |
+| `dorm-desk-2.webp` | 整洁宿舍书桌 | 网易《高校男生打造超整洁宿舍》：<https://m.163.com/news/photoview/0029/2233723.html> | 校园新闻配图，仅作演示 |
+| `night-run.webp` | 校园夜跑搭子 | 莆田学院管理学院夜跑活动报道：<http://www.ptu.edu.cn/glxy/info/1104/74802.htm> | 学院活动实拍，仅作演示 |
+| `camera.webp` | 摄影扫街同好 | Unsplash 图片 `wApJnemRw-E`：<https://unsplash.com/id/foto/kamera-hitam-duduk-di-atas-meja-kayu-wApJnemRw-E> | Unsplash License |
+| `camera-2.webp` | 咖啡馆扫街装备 | Zelpio 博客 EDC 相机文章：<https://www.zelpio.com/blog/beginner-vs-enthusiast-edc-kits/> | 博客配图，仅作演示 |

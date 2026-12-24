@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Heart, LayoutDashboard, ListChecks, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { ChevronDown, Heart, LayoutDashboard, ListChecks, LogOut, NotebookPen, PenLine, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import { VerificationBadge } from "@/components/ui/badge";
@@ -79,7 +79,13 @@ export function UserMenu({
           </div>
           <div className="mt-1.5 space-y-0.5 text-sm">
             <MenuLink href="/me" icon={<UserRound className="h-4 w-4" />} onClick={() => setOpen(false)}>
-              个人主页
+              个人中心
+            </MenuLink>
+            <MenuLink href={`/community/user/${user.id}`} icon={<NotebookPen className="h-4 w-4" />} onClick={() => setOpen(false)}>
+              我的校园圈
+            </MenuLink>
+            <MenuLink href="/community/new" icon={<PenLine className="h-4 w-4" />} onClick={() => setOpen(false)}>
+              发布笔记
             </MenuLink>
             <MenuLink href="/me/listings" icon={<ListChecks className="h-4 w-4" />} onClick={() => setOpen(false)}>
               我发布的闲置

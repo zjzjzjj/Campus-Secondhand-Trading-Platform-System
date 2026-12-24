@@ -61,6 +61,14 @@ try {
   await shot(page, "desktop-chat");
   await page.goto(`${BASE}/me`, { waitUntil: "networkidle" });
   await shot(page, "desktop-me");
+  await page.goto(`${BASE}/community`, { waitUntil: "networkidle" });
+  await shot(page, "desktop-community");
+  await page.goto(`${BASE}/community/p_01`, { waitUntil: "networkidle" });
+  await shot(page, "desktop-community-detail");
+  await page.goto(`${BASE}/community/new`, { waitUntil: "networkidle" });
+  await shot(page, "desktop-community-new");
+  await page.goto(`${BASE}/community/user/u_chen`, { waitUntil: "networkidle" });
+  await shot(page, "desktop-community-user");
   await desktop.close();
 
   const adminContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -73,6 +81,8 @@ try {
   await shot(adminPage, "desktop-admin-reports");
   await adminPage.goto(`${BASE}/admin/verifications`, { waitUntil: "networkidle" });
   await shot(adminPage, "desktop-admin-verifications");
+  await adminPage.goto(`${BASE}/admin/community`, { waitUntil: "networkidle" });
+  await shot(adminPage, "desktop-admin-community");
   await adminContext.close();
 
   const tablet = await browser.newContext({ viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1 });
@@ -90,6 +100,8 @@ try {
   await t.goto(`${BASE}/messages/c_1`, { waitUntil: "networkidle" });
   await t.waitForTimeout(800);
   await shot(t, "tablet-chat");
+  await t.goto(`${BASE}/community`, { waitUntil: "networkidle" });
+  await shot(t, "tablet-community");
   await tablet.close();
 
   const mobile = await browser.newContext({
@@ -116,6 +128,14 @@ try {
   await shot(m, "mobile-chat");
   await m.goto(`${BASE}/sell`, { waitUntil: "networkidle" });
   await shot(m, "mobile-sell");
+  await m.goto(`${BASE}/community`, { waitUntil: "networkidle" });
+  await shot(m, "mobile-community");
+  await m.goto(`${BASE}/community/p_01`, { waitUntil: "networkidle" });
+  await shot(m, "mobile-community-detail");
+  await m.goto(`${BASE}/community/new`, { waitUntil: "networkidle" });
+  await shot(m, "mobile-community-new");
+  await m.goto(`${BASE}/community/user/u_chen`, { waitUntil: "networkidle" });
+  await shot(m, "mobile-community-user");
   await mobile.close();
 } finally {
   await browser.close();

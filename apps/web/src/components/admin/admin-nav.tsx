@@ -7,6 +7,7 @@ import {
   Flag,
   FolderKanban,
   LayoutDashboard,
+  NotebookPen,
   PackageSearch,
   UsersRound,
 } from "lucide-react";
@@ -16,6 +17,7 @@ const items = [
   { href: "/admin", label: "数据概览", icon: LayoutDashboard, exact: true },
   { href: "/admin/verifications", label: "认证审核", icon: ClipboardCheck },
   { href: "/admin/listings", label: "商品管理", icon: PackageSearch },
+  { href: "/admin/community", label: "校园圈管理", icon: NotebookPen },
   { href: "/admin/reports", label: "举报处理", icon: Flag },
   { href: "/admin/users", label: "用户管理", icon: UsersRound },
   { href: "/admin/taxonomy", label: "分类与治理", icon: FolderKanban },

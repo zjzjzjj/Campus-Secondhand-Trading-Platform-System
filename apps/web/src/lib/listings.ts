@@ -296,6 +296,17 @@ export async function getSimilarListings(listing: { id: string; categoryId: numb
   return attachFavorites(rows as Omit<ListingCardData, "isFavorited">[], null);
 }
 
+export async function getUserActiveListingCards(sellerId: string, viewerId?: string | null) {
+  const rows = await getDb()
+    .select(baseSelect())
+    .from(listings)
+    .innerJoin(categories, eq(listings.categoryId, categories.id))
+    .innerJoin(users, eq(listings.sellerId, users.id))
+    .where(and(eq(listings.sellerId, sellerId), eq(listings.status, "active")))
+    .orderBy(desc(listings.publishedAt), desc(listings.createdAt));
+  return attachFavorites(rows as Omit<ListingCardData, "isFavorited">[], viewerId);
+}
+
 export async function getSellerListings(sellerId: string) {
   const rows = await getDb()
     .select(baseSelect())

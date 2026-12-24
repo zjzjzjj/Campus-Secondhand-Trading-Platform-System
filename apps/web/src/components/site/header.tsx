@@ -37,6 +37,12 @@ export async function SiteHeader() {
             首页
           </Link>
           <Link
+            href="/community"
+            className="rounded-full px-3.5 py-2 text-sm font-medium text-ink-soft transition hover:bg-white/70 hover:text-forest-900"
+          >
+            校园圈
+          </Link>
+          <Link
             href="/listings"
             className="rounded-full px-3.5 py-2 text-sm font-medium text-ink-soft transition hover:bg-white/70 hover:text-forest-900"
           >
@@ -68,6 +74,14 @@ export async function SiteHeader() {
           >
             <Plus className="h-4 w-4" />
             发布
+          </Link>
+
+          <Link
+            href="/listings"
+            className="grid h-10 w-10 place-items-center rounded-full text-ink-soft transition hover:bg-white/80 hover:text-forest-900 md:hidden"
+            aria-label="逛闲置"
+          >
+            <Search className="h-[19px] w-[19px]" />
           </Link>
 
           <Link
@@ -143,6 +157,7 @@ export function SiteFooter() {
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-forest-200/60">逛集市</h3>
           <ul className="mt-4 space-y-2.5 text-sm text-forest-50/80">
+            <li><Link href="/community" className="hover:text-lime">校园圈</Link></li>
             <li><Link href="/listings" className="hover:text-lime">全部闲置</Link></li>
             <li><Link href="/listings?category=books" className="hover:text-lime">教材书籍</Link></li>
             <li><Link href="/listings?category=digital" className="hover:text-lime">数码电子</Link></li>
@@ -152,6 +167,7 @@ export function SiteFooter() {
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-forest-200/60">我的集市</h3>
           <ul className="mt-4 space-y-2.5 text-sm text-forest-50/80">
+            <li><Link href="/community/new" className="hover:text-lime">发布笔记</Link></li>
             <li><Link href="/sell" className="hover:text-lime">发布闲置</Link></li>
             <li><Link href="/orders" className="hover:text-lime">面交订单</Link></li>
             <li><Link href="/me/favorites" className="hover:text-lime">我的收藏</Link></li>

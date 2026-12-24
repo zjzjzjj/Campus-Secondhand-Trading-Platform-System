@@ -6,11 +6,12 @@
 
 | 层次 | 工具 | 位置 | 覆盖内容 |
 | --- | --- | --- | --- |
-| 领域单元测试 | Vitest | `packages/shared/src/__tests__/domain.test.ts` | 面交状态机迁移、权限判断、校验模型、价格与敏感词工具 |
+| 领域单元测试 | Vitest | `packages/shared/src/__tests__/domain.test.ts` | 面交状态机迁移、权限判断、闲置与笔记校验模型、游标编解码、价格与敏感词工具 |
 | Web 单元测试 | Vitest | `apps/web/src/lib/__tests__/utils.test.ts` | 站内跳转白名单、价格格式、文本截断、类名合并、头像渐变 |
-| 接口集成冒烟 | Node 脚本 `fetch` | `apps/web/scripts/api-smoke.mjs` | 60 项断言：注册登录、认证审核、上传、发布、搜索、收藏、聊天打码、拒绝/取消、并发预约、交接码权限、评价、举报、封禁、退出 |
-| 浏览器 E2E | Playwright | `apps/web/e2e/smoke.spec.ts` | 6 个关键场景 × 桌面 Chromium 与移动 Chromium，共 12 项 |
-| 视觉与响应式 | Playwright 脚本 | `apps/web/scripts/ui-check.mjs` | 1440 / 768 / 375 三档宽度，22 张截图，检查横向溢出与 console/page error |
+| 核心接口集成冒烟 | Node 脚本 `fetch` | `apps/web/scripts/api-smoke.mjs` | 60 项断言：注册登录、认证审核、上传、发布、搜索、收藏、聊天打码、拒绝/取消、并发预约、交接码权限、评价、举报、封禁、退出 |
+| 校园圈接口冒烟 | Node 脚本 `fetch` | `apps/web/scripts/community-smoke.mjs` | 51 项断言：发现/关注流、分类搜索、游标分页、发布校验、关联闲置权限、点赞收藏评论幂等、关注、举报、后台隐藏恢复删除 |
+| 浏览器 E2E | Playwright | `apps/web/e2e/smoke.spec.ts` | 8 个关键场景 × 桌面 Chromium 与移动 Chromium，共 16 项；新增校园圈刷帖互动与带图发布关联闲置 |
+| 视觉与响应式 | Playwright 脚本 | `apps/web/scripts/ui-check.mjs` | 1440 / 768 / 375 三档宽度，32 张截图，覆盖首页、闲置、社区、发布、个人主页、后台，检查横向溢出与 console/page error |
 
 另有静态检查与构建验证：`pnpm lint`、`pnpm typecheck`、`pnpm build`，以及关闭数据库连接（指向无效端口）验证 Next.js 生产构建不依赖构建期数据库查询。
 
@@ -24,11 +25,12 @@ AI 发布助手依赖外部智谱 API，未纳入 CI 自动化断言；本地已
 | --- | --- | --- |
 | ESLint | `pnpm lint` | 通过，0 error 0 warning |
 | TypeScript | `pnpm typecheck` | 通过 |
-| 单元测试 | `pnpm test` | shared 12 项 + web 3 项通过 |
+| 单元测试 | `pnpm test` | shared 15 项 + web 3 项，共 18 项通过 |
 | 生产构建 | `pnpm build` | 通过；无效 `DATABASE_URL` 下构建同样通过 |
-| API 冒烟 | `pnpm --filter @campus/web exec node scripts/api-smoke.mjs` | 60 通过 / 0 失败 |
-| Playwright E2E | `pnpm test:e2e` | 12 通过 / 0 失败 |
-| 响应式检查 | `pnpm --filter @campus/web exec node scripts/ui-check.mjs` | 22 张截图，overflow 全为 0，ISSUES: none |
+| 核心 API 冒烟 | `pnpm --filter @campus/web exec node scripts/api-smoke.mjs` | 60 通过 / 0 失败 |
+| 校园圈 API 冒烟 | `pnpm --filter @campus/web exec node scripts/community-smoke.mjs` | 51 通过 / 0 失败 |
+| Playwright E2E | `pnpm test:e2e` | 16 通过 / 0 失败 |
+| 响应式检查 | `pnpm --filter @campus/web exec node scripts/ui-check.mjs` | 32 张截图，overflow 全为 0，ISSUES: none |
 
 ## 3. 复现步骤
 
@@ -50,9 +52,12 @@ pnpm build
 pnpm db:seed
 # 另开终端启动 Web（或直接使用正在运行的服务）：pnpm --filter @campus/web start
 pnpm --filter @campus/web exec node scripts/api-smoke.mjs
+pnpm --filter @campus/web exec node scripts/community-smoke.mjs
 ```
 
-脚本使用唯一时间戳邮箱创建临时用户、临时闲置与订单，不依赖固定测试数据；运行后会污染演示数据（新增测试用户、商品、订单、举报与聊天消息），演示或截图前请执行 `pnpm db:seed` 重置。
+`api-smoke.mjs` 使用唯一时间戳邮箱创建临时用户、临时闲置与订单，不依赖固定测试数据；`community-smoke.mjs` 以买家、卖家、管理员与唐可的演示账号登录，创建一条带图笔记并验证互动与治理后将其删除。两份脚本都会污染演示数据（新增测试用户、商品、订单、举报、消息、通知，部分种子点赞/关注状态会被切换），演示或截图前请执行 `pnpm db:seed` 重置。
+
+> 注意：登录接口的进程内限流为「同一 IP + 邮箱 10 分钟 10 次」。连续多轮运行 E2E、`ui-check.mjs` 与冒烟脚本时，同一演示账号可能触发 429，导致一键登录停留在登录页。此时重启 Web 服务清空内存限流桶后再运行即可。
 
 ### 3.3 Playwright E2E
 
@@ -63,7 +68,7 @@ pnpm db:seed
 pnpm test:e2e
 ```
 
-`playwright.config.ts` 配置了 `chromium`（1440×1000）与 `mobile`（390×844，Chromium 内核）两个项目；`webServer` 会复用已运行的 3000 端口服务，不存在时自动执行 `pnpm start`。E2E 会在聊天会话中写入一条新消息，运行后同样建议执行 `pnpm db:seed`。
+`playwright.config.ts` 配置了 `chromium`（1440×1000）与 `mobile`（390×844，Chromium 内核）两个项目；`webServer` 会复用已运行的 3000 端口服务，不存在时自动执行 `pnpm start`。E2E 会在聊天会话写入新消息、在校园圈点赞/收藏/评论/关注切换并发布一条带图闲置笔记，运行后同样建议执行 `pnpm db:seed`。
 
 单独运行某一端：
 
@@ -94,8 +99,12 @@ pnpm --filter @campus/web exec node scripts/ui-check.mjs
 | 订单完成后商品已售出且不能再次预约 | API 冒烟第 6 节：详情页含“已售出”，再次预约返回 409 |
 | 双方各评价一次，卖家信用分 +1，重复评价 409 | API 冒烟第 7 节 |
 | 超时订单自动关闭并释放商品 | 惰性回收逻辑位于 `lib/orders.ts`；通过将测试订单 `expires_at` 置于过去后访问订单接口验证商品恢复 `active`（见下方手工验证记录） |
-| 登录注册、聊天、订单、举报、后台关键页面可用 | Playwright E2E 12 项 |
-| 375 / 768 / 1440 无横向溢出和遮挡 | `scripts/ui-check.mjs` 22 张截图，人工复看首页、登录、订单、详情、后台举报与移动端页面 |
+| 校园圈访客浏览与分类/搜索/关注流 | 社区接口冒烟第 1 节；E2E「校园圈可以刷帖、按分类筛选并点赞收藏评论」 |
+| 校园圈点赞、收藏、评论、关注与计数幂等 | 社区接口冒烟第 3、4 节：重复点赞/收藏/关注保持幂等，评论数同步，无关用户删除评论 403 |
+| 校园圈发布校验、关联闲置权限与敏感词 | 社区接口冒烟第 2 节：未登录 401、站外图片 422、敏感词 422、关联他人闲置 422、非作者编辑 403；E2E「卖家可以发布带图片并关联闲置的笔记」 |
+| 校园圈举报、隐藏、恢复与删除 | 社区接口冒烟第 5 节：举报去重、管理员结案隐藏笔记/评论、隐藏后详情 404、恢复可见、删除后不可访问 |
+| 登录注册、聊天、订单、举报、校园圈、后台关键页面可用 | Playwright E2E 16 项 |
+| 375 / 768 / 1440 无横向溢出和遮挡 | `scripts/ui-check.mjs` 32 张截图，人工复看首页、登录、订单、详情、校园圈、发布笔记、个人主页、后台举报与校园圈管理 |
 
 ### 超时回收手工验证记录
 
@@ -113,7 +122,8 @@ WHERE id = 'o_pending';
 
 ## 5. 手工验收清单
 
-- 浏览器分别以 375px、768px、1440px 宽度访问 `/`、`/listings`、`/listings/l_01`、`/orders`、`/messages/c_1`、`/admin/reports`，确认无横向滚动、无底部导航遮挡内容。
+- 浏览器分别以 375px、768px、1440px 宽度访问 `/`、`/listings`、`/listings/l_01`、`/orders`、`/messages/c_1`、`/community`、`/community/p_01`、`/community/new`、`/community/user/u_chen`、`/admin/reports`、`/admin/community`，确认无横向滚动、无底部导航遮挡内容。
+- 手机端 `/community` 为双列瀑布流，滚动可自动加载剩余 5 条笔记至「已经刷到底啦」；点击底部中央 ＋ 进入发布笔记，离开校园圈后恢复为发布闲置。
 - 表单校验错误以中文提示展示；图片上传非法文件返回明确错误；发布含敏感词内容被拦截并提示具体词语。
 - 登录页演示账号一键登录、验证码自动填入、退出登录后访问 `/orders` 跳转登录页。
 - 管理后台处置举报、认证、封禁后可在概览页最近操作中看到对应中文动作与操作人。
@@ -122,4 +132,4 @@ WHERE id = 'o_pending';
 
 - 本机无 Docker，`docker compose up` 未实机运行；已通过无效端口构建验证与本地进程同构验证覆盖镜像内构建、迁移、种子与运行时逻辑，CI 工作流也包含 MySQL 服务下的完整 E2E 步骤。
 - 邮件验证码在演示模式下通过接口返回；SMTP 真实发送路径需配置 `SMTP_*` 后自测。
-- 接口限流按 IP 存于单进程内存，多实例部署需改为 Redis 实现。
+- 接口限流按 IP 或用户存于单进程内存（含登录 10 次/10 分钟、发笔记 8 次/10 分钟、评论 20 次/分钟），多实例部署需改为 Redis 实现；连续高频自动化测试时需重启服务或在脚本中控制登录次数。

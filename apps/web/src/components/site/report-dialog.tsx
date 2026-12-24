@@ -15,7 +15,7 @@ export function ReportDialog({
   label = "举报这条闲置",
   compact,
 }: {
-  targetType: "listing" | "user" | "message";
+  targetType: "listing" | "user" | "message" | "post" | "comment";
   targetId: string;
   label?: string;
   compact?: boolean;

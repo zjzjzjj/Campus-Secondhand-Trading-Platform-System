@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Home, MessageCircle, Plus, Search, UserRound } from "lucide-react";
+import { Bell, Compass, Home, MessageCircle, Plus, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function MobileNav({
@@ -16,6 +16,9 @@ export function MobileNav({
 }) {
   const pathname = usePathname();
   const meHref = isLoggedIn ? "/me" : "/login";
+  const inCommunity = pathname === "/community" || pathname.startsWith("/community/");
+  const publishHref = inCommunity ? "/community/new" : "/sell";
+  const publishLabel = inCommunity ? "发布笔记" : "发布闲置";
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
@@ -25,12 +28,17 @@ export function MobileNav({
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-50 border-t border-forest-900/10 bg-paper/95 backdrop-blur-xl md:hidden">
       <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-2">
         <NavItem href="/" label="首页" active={isActive("/")} icon={<Home className="h-5 w-5" />} />
-        <NavItem href="/listings" label="逛闲置" active={isActive("/listings")} icon={<Search className="h-5 w-5" />} />
+        <NavItem
+          href="/community"
+          label="校园圈"
+          active={isActive("/community")}
+          icon={<Compass className="h-5 w-5" />}
+        />
         <div className="flex justify-center">
           <Link
-            href="/sell"
+            href={publishHref}
             className="-mt-6 grid h-12 w-12 place-items-center rounded-2xl border-4 border-cream bg-lime text-forest-950 shadow-lg shadow-forest-900/20 transition active:scale-95"
-            aria-label="发布闲置"
+            aria-label={publishLabel}
           >
             <Plus className="h-6 w-6" strokeWidth={2.4} />
           </Link>

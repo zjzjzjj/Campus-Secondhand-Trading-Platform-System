@@ -1,3 +1,4 @@
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 async function loginAs(page: Page, role: "buyer" | "seller" | "admin") {
@@ -8,6 +9,80 @@ async function loginAs(page: Page, role: "buyer" | "seller" | "admin") {
 }
 
 test.describe("青禾集市关键路径", () => {
+test("校园圈可以刷帖、按分类筛选并点赞收藏评论", async ({ page }) => {
+    await loginAs(page, "buyer");
+    await page.goto("/community");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("刷到同学的日常");
+    await expect(page.locator("main article").first()).toBeVisible();
+    expect(await page.locator("main article").count()).toBeGreaterThanOrEqual(4);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+    await page.getByRole("button", { name: "关注", exact: true }).click();
+    await expect(page).toHaveURL(/tab=following/);
+    await expect(page.locator("main article").first()).toBeVisible();
+    await expect(page.getByText("期末周图书馆生存指南")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "学习", exact: true }).click();
+    await expect(page).toHaveURL(/category=study/);
+    const studyCard = page.getByRole("link", { name: /设计系作品集排版灵感/ }).first();
+    await expect(studyCard).toBeVisible();
+    await studyCard.click();
+    await expect(page).toHaveURL(/\/community\/p_08$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("设计系作品集排版灵感");
+
+    const likeButton = page.getByRole("button", { name: /^(点赞|已赞)/ });
+    const likedBefore = await likeButton.getAttribute("aria-pressed");
+    await likeButton.click();
+    await expect(likeButton).toHaveAttribute("aria-pressed", likedBefore === "true" ? "false" : "true");
+
+    const favoriteButton = page.getByRole("button", { name: /^(收藏|已收藏)/ });
+    const favoriteBefore = await favoriteButton.getAttribute("aria-pressed");
+    await favoriteButton.click();
+    await expect(favoriteButton).toHaveAttribute("aria-pressed", favoriteBefore === "true" ? "false" : "true");
+
+    const commentText = `Playwright 校园圈评论 ${Date.now()}`;
+    await page.getByLabel("写评论").fill(commentText);
+    await page.getByRole("button", { name: "发布评论" }).click();
+    await expect(page.getByText(commentText)).toBeVisible();
+
+    await page.getByRole("link", { name: /唐可/ }).first().click();
+    await expect(page).toHaveURL(/\/community\/user\/u_tang$/);
+    await expect(page.getByRole("heading", { name: "唐可" })).toBeVisible();
+    const followButton = page.getByRole("button", { name: "已关注", exact: true });
+    if (await followButton.count()) {
+      await followButton.click();
+      const unfollowedButton = page.getByRole("button", { name: "关注", exact: true });
+      await expect(unfollowedButton).toBeVisible();
+      await unfollowedButton.click();
+      await expect(page.getByRole("button", { name: "已关注", exact: true })).toBeVisible();
+    }
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("卖家可以发布带图片并关联闲置的笔记", async ({ page }) => {
+    await loginAs(page, "seller");
+    await page.goto("/community/new");
+    await expect(page.getByRole("heading", { name: "发布笔记" })).toBeVisible();
+
+    const title = `Playwright 发布测试 ${Date.now().toString().slice(-6)}`;
+    await page.getByLabel("笔记标题").fill(title);
+    const imagePath = path.resolve(process.cwd(), "public/demo/community/office-desk.webp");
+    await page.locator('input[type="file"]').setInputFiles(imagePath);
+    await expect(page.getByAltText("已上传图片 1")).toBeVisible();
+
+    await page.getByLabel("笔记正文").fill("这是一条由 Playwright 自动发布的测试笔记，用来验证图片上传、关联闲置和发布流程是否畅通。");
+    await page.getByRole("button", { name: /^闲置/ }).click();
+    await page.getByLabel(/关联我的在售闲置/).selectOption("l_03");
+    await expect(page.getByText(/已关联：「Keychron K3 矮轴机械键盘」/)).toBeVisible();
+
+    await page.getByRole("button", { name: "发布笔记", exact: true }).click();
+    await expect(page).toHaveURL(/\/community\/[a-f0-9-]+$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.getByText("笔记同款闲置 · 在售")).toBeVisible();
+    await expect(page.getByRole("link", { name: /去看看/ })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
   test("首页、搜索与商品详情可正常浏览", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("让闲置");

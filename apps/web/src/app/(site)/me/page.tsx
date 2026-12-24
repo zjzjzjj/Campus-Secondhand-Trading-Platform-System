@@ -9,7 +9,9 @@ import {
   ChevronRight,
   Heart,
   MessageCircle,
+  NotebookPen,
   PackageCheck,
+  PenLine,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -161,7 +163,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-display text-lg font-bold text-ink">最近通知</h2>
-                <p className="mt-0.5 text-xs text-ink-muted">面交进展、评价和系统消息</p>
+                <p className="mt-0.5 text-xs text-ink-muted">面交进展、评价、校园圈互动和系统消息</p>
               </div>
               <Link href="/notifications" className="text-xs font-medium text-forest-700 hover:text-forest-900">查看全部 →</Link>
             </div>
@@ -172,7 +174,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
                 {recentNotifications.map((item) => (
                   <Link key={item.id} href={item.link ?? "/notifications"} className="flex gap-3 py-3 first:pt-1 last:pb-0">
                     <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest-50 text-forest-700">
-                      {item.type === "order" ? <CalendarCheck className="h-4 w-4" /> : item.type === "message" ? <MessageCircle className="h-4 w-4" /> : item.type === "review" ? <Star className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+                      {item.type === "order" ? <CalendarCheck className="h-4 w-4" /> : item.type === "message" ? <MessageCircle className="h-4 w-4" /> : item.type === "review" ? <Star className="h-4 w-4" /> : item.type === "post_like" ? <Heart className="h-4 w-4" /> : item.type === "post_comment" ? <MessageCircle className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -219,6 +221,9 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             <p className="mt-3 text-center text-[11px] text-ink-muted">
               {user.school || "青禾大学"} · {user.studentNo ? `学号 ${user.studentNo}` : "尚未填写学号"}
             </p>
+            <ButtonLink href={`/community/user/${user.id}`} variant="outline" size="sm" className="mt-3 w-full rounded-full">
+              <NotebookPen className="h-3.5 w-3.5" /> 我的校园圈主页
+            </ButtonLink>
           </div>
 
           <div className="rounded-3xl border border-forest-900/10 bg-lime-soft/80 p-5">
@@ -246,7 +251,9 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <ButtonLink href="/sell" variant="soft" size="md" className="justify-start"><Plus className="h-4 w-4" /> 发布闲置</ButtonLink>
+              <ButtonLink href="/community/new" variant="soft" size="md" className="justify-start"><PenLine className="h-4 w-4" /> 发布笔记</ButtonLink>
               <ButtonLink href="/messages" variant="soft" size="md" className="justify-start"><MessageCircle className="h-4 w-4" /> 我的消息</ButtonLink>
+              <ButtonLink href={`/community/user/${user.id}`} variant="soft" size="md" className="justify-start"><NotebookPen className="h-4 w-4" /> 我的校园圈</ButtonLink>
               <ButtonLink href="/me/listings" variant="soft" size="md" className="justify-start"><PackageCheck className="h-4 w-4" /> 管理闲置</ButtonLink>
               <ButtonLink href="/orders" variant="soft" size="md" className="justify-start"><CalendarCheck className="h-4 w-4" /> 面交订单</ButtonLink>
             </div>

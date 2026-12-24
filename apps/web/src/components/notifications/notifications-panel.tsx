@@ -7,9 +7,11 @@ import {
   CalendarCheck,
   CheckCheck,
   ChevronRight,
+  Heart,
   MessageCircle,
   ShieldCheck,
   Star,
+  UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { relativeTime } from "@campus/shared";
@@ -30,6 +32,9 @@ function iconFor(type: string) {
   if (type === "order") return <CalendarCheck className="h-4 w-4" />;
   if (type === "message") return <MessageCircle className="h-4 w-4" />;
   if (type === "review") return <Star className="h-4 w-4" />;
+  if (type === "post_like") return <Heart className="h-4 w-4" />;
+  if (type === "post_comment") return <MessageCircle className="h-4 w-4" />;
+  if (type === "follow") return <UserPlus className="h-4 w-4" />;
   if (type === "system") return <ShieldCheck className="h-4 w-4" />;
   return <Bell className="h-4 w-4" />;
 }

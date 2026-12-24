@@ -7,8 +7,14 @@ import {
   shouldRevealHandoverCode,
 } from "../state-machine";
 import { canReserveListing, orderRoleForUser } from "../permissions";
-import { formatPrice, maskSensitiveWords, pageRange, yuanToCents } from "../utils";
-import { listingInputSchema, orderCreateSchema, registerSchema } from "../validation";
+import { decodePostCursor, encodePostCursor, formatPrice, maskSensitiveWords, pageRange, yuanToCents } from "../utils";
+import {
+  listingInputSchema,
+  orderCreateSchema,
+  postCommentSchema,
+  postInputSchema,
+  registerSchema,
+} from "../validation";
 
 describe("order state machine", () => {
   it("allows the legal transitions only", () => {
@@ -83,6 +89,49 @@ describe("utilities", () => {
   it("builds bounded page ranges", () => {
     expect(pageRange(100, 5, 12)).toEqual([3, 4, 5, 6, 7]);
     expect(pageRange(10, 9, 12)).toEqual([1]);
+  });
+
+  it("encodes and decodes community feed cursors safely", () => {
+    const cursor = { createdAt: 1798104206000, id: "post_abc-123" };
+    const encoded = encodePostCursor(cursor);
+    expect(decodePostCursor(encoded)).toEqual(cursor);
+    expect(decodePostCursor(null)).toBeNull();
+    expect(decodePostCursor("invalid")).toBeNull();
+    expect(decodePostCursor("abc:post_1")).toBeNull();
+    expect(decodePostCursor("1798104206000:../bad")).toBeNull();
+  });
+});
+
+describe("community validation", () => {
+  const base = {
+    title: "期末周图书馆生存指南",
+    content: "整理了一份期末周自习楼层和插座位置，祝大家都能顺利上岸。",
+    category: "study" as const,
+    campusArea: "东校区",
+    listingId: null,
+    images: [{ url: "/demo/community/study-desk.webp", width: 1200, height: 1600 }],
+  };
+
+  it("accepts a valid post and rejects invalid titles, content and images", () => {
+    expect(postInputSchema.safeParse(base).success).toBe(true);
+    expect(postInputSchema.safeParse({ ...base, title: "短" }).success).toBe(false);
+    expect(postInputSchema.safeParse({ ...base, title: "很长".repeat(20) }).success).toBe(false);
+    expect(postInputSchema.safeParse({ ...base, content: "太短了" }).success).toBe(false);
+    expect(postInputSchema.safeParse({ ...base, images: [] }).success).toBe(false);
+    expect(
+      postInputSchema.safeParse({
+        ...base,
+        images: Array.from({ length: 7 }, (_, index) => ({ url: `/demo/${index}.webp`, width: 100, height: 100 })),
+      }).success,
+    ).toBe(false);
+  });
+
+  it("normalizes empty listingId and validates comments", () => {
+    const parsed = postInputSchema.parse({ ...base, listingId: "" });
+    expect(parsed.listingId).toBeNull();
+    expect(postCommentSchema.safeParse({ content: "同款书桌，已私信" }).success).toBe(true);
+    expect(postCommentSchema.safeParse({ content: "   " }).success).toBe(false);
+    expect(postCommentSchema.safeParse({ content: "字".repeat(301) }).success).toBe(false);
   });
 });
 

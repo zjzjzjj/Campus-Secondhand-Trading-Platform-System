@@ -15,11 +15,17 @@ import {
   meetupOrders,
   messages,
   notifications,
+  postComments,
+  postFavorites,
+  postImages,
+  postLikes,
+  posts,
   recentViews,
   reports,
   reviews,
   sensitiveWords,
   sessions,
+  userFollows,
   users,
   verificationCodes,
 } from "./index";
@@ -208,6 +214,250 @@ const listingsData: SeedListing[] = [
   },
 ];
 
+type SeedPostImage = { url: string; width: number; height: number };
+
+type SeedPost = {
+  id: string;
+  authorId: string;
+  title: string;
+  content: string;
+  category: "study" | "work" | "daily" | "social" | "market";
+  area: string;
+  listingId?: string;
+  images: SeedPostImage[];
+  days: number;
+  hours: number;
+  likes: number;
+  favorites: number;
+  views: number;
+};
+
+const communityImage = (name: string): SeedPostImage => {
+  const dimensions: Record<string, [number, number]> = {
+    "library-window": [1200, 1599],
+    "library-study": [1080, 789],
+    "cozy-library": [1067, 1600],
+    "study-notes": [1200, 765],
+    sketchbook: [800, 449],
+    "office-desk": [1200, 801],
+    presentation: [900, 600],
+    "laptop-desk": [622, 350],
+    canteen: [1080, 810],
+    "canteen-2": [1080, 759],
+    "campus-sunset": [800, 533],
+    "dorm-desk": [640, 563],
+    "dorm-desk-2": [711, 467],
+    "night-run": [1200, 900],
+    camera: [1067, 1600],
+    "camera-2": [1152, 768],
+  };
+  const [width, height] = dimensions[name] ?? [1200, 900];
+  return { url: `/demo/community/${name}.webp`, width, height };
+};
+
+const listingImage = (name: string): SeedPostImage => ({
+  url: `/demo/real/${name}.webp`,
+  width: 1200,
+  height: 900,
+});
+
+const postsData: SeedPost[] = [
+  {
+    id: "p_01", authorId: "u_buyer", category: "study", area: "东校区", days: 0, hours: 1,
+    title: "期末周图书馆生存指南｜三层靠窗位最舒服",
+    content: "连着在图书馆泡了一周，整理了一份自己的自习攻略。\n\n三楼东侧靠窗那一排下午有阳光，插座几乎每个座位都有，而且离饮水机近。二楼借阅区更安静，但桌子偏小，适合只带电脑和一本笔记。\n\n我的习惯是早上八点半前到，先去三楼占位，中午去食堂吃完再回来。晚上七点后人会少一些，适合背书。祝大家期末都顺利，也欢迎补充其他好位置。",
+    images: [communityImage("library-window"), communityImage("cozy-library")],
+    likes: 68, favorites: 41, views: 520,
+  },
+  {
+    id: "p_02", authorId: "u_chen", category: "market", area: "东校区", days: 0, hours: 2,
+    title: "毕业出清｜iPad Air 5 带原装笔，记笔记很顺手",
+    content: "自用一年多，主要用来上课记笔记和看课件，屏幕一直贴膜带壳，电池健康度 92%。\n\n配原装一代笔和磁吸保护壳，记笔记、画思维导图都很顺手。毕业换 Pro 所以出给有需要的同学，东校区图书馆可以当面验机，慢慢试笔和看屏幕都没问题。",
+    listingId: "l_01",
+    images: [listingImage("ipad-air-5")],
+    likes: 54, favorites: 33, views: 610,
+  },
+  {
+    id: "p_03", authorId: "u_buyer", category: "daily", area: "东校区", days: 0, hours: 3,
+    title: "东区食堂二楼新窗口测评｜12 元吃得很满足",
+    content: "二楼新开的小炒窗口终于去打卡了，点了番茄炒蛋、手撕鸡和一份饼，加起来 12 元，分量对女生来说刚刚好。\n\n番茄炒蛋是偏甜口的，手撕鸡有一点微辣，配米饭很下饭。中午十二点后排队会变长，建议十一点四十左右去。窗口阿姨给菜很实在，下次想试试他们家的汤。",
+    images: [communityImage("canteen"), communityImage("canteen-2")],
+    likes: 42, favorites: 12, views: 430,
+  },
+  {
+    id: "p_04", authorId: "u_seller", category: "social", area: "西校区", days: 0, hours: 5,
+    title: "找每周三晚上一起夜跑的搭子",
+    content: "最近在准备体测，一个人跑总是坚持不下来，想找两三个同学每周三晚上八点一起去操场慢跑。\n\n配速大概六分半，跑三到五公里，完全不卷，边跑边聊也行。跑完可以一起拉伸，结束各回各宿舍。有意的同学评论区举个手，我拉个小群。",
+    images: [communityImage("night-run")],
+    likes: 31, favorites: 6, views: 280,
+  },
+  {
+    id: "p_05", authorId: "u_tang", category: "work", area: "北校区", days: 0, hours: 7,
+    title: "第一次小组汇报拿 A，这些细节真的很加分",
+    content: "这学期两门课都做了小组汇报，第二次拿了 A，总结几个真正有用的细节。\n\n第一，PPT 每页只放一个观点，字少图清楚，老师远远也能看清。第二，开头三十秒直接把结论抛出来，不要花太久介绍背景。第三，分工要写清楚，答辩时每个人都准备一小段自己负责的部分。\n\n还有一个小提醒，提前去教室试投影比例，我们第一次就因为 16:9 和 4:3 来回调了很久。",
+    images: [communityImage("presentation")],
+    likes: 77, favorites: 52, views: 700,
+  },
+  {
+    id: "p_06", authorId: "u_chen", category: "daily", area: "西校区", days: 0, hours: 9,
+    title: "宿舍 1㎡ 桌面改造｜预算 200 元也能很整齐",
+    content: "搬进新宿舍后花了一个周末整理桌面，总共花了不到 200 元。\n\n最值得的是桌面增高架和透明抽屉盒，把常用的笔、充电线和便签分层放好，桌面瞬间空出一半。台灯换成了暖光，晚上写东西眼睛没那么累。\n\n墙上贴了课程表和几张喜欢的明信片，抬头就能看到。收纳的核心其实就是把东西固定位置，用完顺手放回去。",
+    images: [communityImage("dorm-desk"), communityImage("dorm-desk-2")],
+    likes: 95, favorites: 73, views: 860,
+  },
+  {
+    id: "p_07", authorId: "u_seller", category: "market", area: "东校区", days: 0, hours: 11,
+    title: "换了 75 配列，出 Keychron K3 和护眼台灯",
+    content: "最近换了 75 配列键盘，原来的 Keychron K3 矮轴茶轴就闲置了，蓝牙和有线都能用，键帽没有打油。\n\n台灯是米家护眼台灯 Pro，亮度色温可调，用了一个学期，功能都正常。两件可以一起带走，也可以单出，东区学生活动中心当面试用。",
+    listingId: "l_03",
+    images: [listingImage("keychron-k3"), listingImage("desk-lamp")],
+    likes: 38, favorites: 17, views: 360,
+  },
+  {
+    id: "p_08", authorId: "u_tang", category: "study", area: "北校区", days: 1, hours: 1,
+    title: "设计系作品集排版灵感｜最近翻的几本速写本",
+    content: "准备作品集的时候翻了很多速写本，发现真正耐看的排版都有一个共同点，留白足够，信息有主次。\n\n我自己的做法是先把手头的草图和过程稿全部摊开，按项目时间线分成几组，再决定每一页只讲一件事。过程稿不用刻意画得很完整，保留修改痕迹反而更有说服力。\n\n最近在整理电子版，有同样在做作品集的同学可以一起交流，也欢迎推荐好用的排版字体。",
+    images: [communityImage("sketchbook")],
+    likes: 64, favorites: 47, views: 520,
+  },
+  {
+    id: "p_09", authorId: "u_tang", category: "work", area: "北校区", days: 1, hours: 3,
+    title: "暑期实习面试复盘｜从简历到终面我做了什么",
+    content: "上周刚结束暑期实习面试，趁记忆还新鲜记录一下整个流程。\n\n简历部分，我把项目经历改成了“背景、我做了什么、结果”三段式，能量化的地方都写了数字。一面主要问项目细节，一定要能讲清楚自己负责哪一部分，而不是只说团队做了什么。\n\n二面更看重沟通和对岗位的理解，我提前准备了三个反问，面试官明显更有兴趣继续聊。最后拿到口头 offer，等正式邮件中。",
+    images: [communityImage("office-desk")],
+    likes: 88, favorites: 61, views: 790,
+  },
+  {
+    id: "p_10", authorId: "u_buyer", category: "social", area: "东校区", days: 1, hours: 6,
+    title: "周末想约人一起逛展扫街，有摄影搭子吗",
+    content: "最近在练街拍，一个人去展馆和周边老街总觉得少了点交流，想找同校喜欢摄影的同学周末一起逛展扫街。\n\n器材不限，手机也可以，互相分享构图和后期思路就好，不收费不推销。计划周六下午从南门集合，逛完可以顺路喝杯咖啡。\n\n评论区或者私信我都可以，人多的话我建个小群约时间。",
+    images: [communityImage("camera"), communityImage("camera-2")],
+    likes: 29, favorites: 4, views: 240,
+  },
+  {
+    id: "p_11", authorId: "u_seller", category: "study", area: "东校区", days: 2, hours: 2,
+    title: "考研英语阅读复盘方法｜亲测从错 8 个到错 2 个",
+    content: "去年备考时阅读一直错很多，后来调整了复盘方式，正确率才慢慢稳定下来。\n\n我的方法是做完一篇后先不看解析，把错题按“定位错、理解错、选项陷阱”三类标记，再用不同颜色的笔在原文里标出每道题的定位句。第二天早上只重做错题，不重新做整篇。\n\n真题不用刷太快，近十年吃透比刷三遍模拟题更有用。备考资料整理好之后也挂到闲置了，祝大家都能上岸。",
+    images: [communityImage("study-notes")],
+    likes: 112, favorites: 89, views: 980,
+  },
+  {
+    id: "p_12", authorId: "u_tang", category: "daily", area: "北校区", days: 2, hours: 5,
+    title: "校园傍晚散步路线｜从操场走到湖边刚好半小时",
+    content: "最近每天晚饭后都会走一圈，分享一条人少景好的散步路线。\n\n从北区操场东门出发，沿林荫道走到图书馆后面，再绕到湖边栈道，最后从学生活动中心回来，全程大概半小时。六点左右太阳刚好落到操场那边，天空会从橘色慢慢变成蓝紫色。\n\n路上有几个长椅很适合坐着发呆，推荐给最近压力大的同学，走一圈心情真的会好很多。",
+    images: [communityImage("campus-sunset")],
+    likes: 57, favorites: 20, views: 480,
+  },
+  {
+    id: "p_13", authorId: "u_chen", category: "market", area: "西校区", days: 3, hours: 1,
+    title: "桌面升级出清｜iPad 和 2K 显示器找新主人",
+    content: "准备换一套轻便设备，把桌上闲置的 iPad Air 5 和 Dell 27 寸 2K 显示器一起出了。\n\niPad 带原装笔和保护壳，屏幕没有划痕；显示器色彩很准，带 Type-C 一线连和原装支架，西校区可以上门通电验屏。两件都在主页闲置里，有需要可以直接私信我。",
+    listingId: "l_05",
+    images: [listingImage("dell-u2723qe"), listingImage("ipad-air-5")],
+    likes: 46, favorites: 24, views: 410,
+  },
+  {
+    id: "p_14", authorId: "u_chen", category: "work", area: "西校区", days: 4, hours: 0,
+    title: "工科生实习日常｜画图写报告到深夜的一天",
+    content: "这周在实习单位第一次独立跟一个小节点，白天跟着师傅跑现场，晚上回来整理数据写报告。\n\n最大的感受是学校里学的软件操作只是基础，真正到项目上，怎么把问题讲清楚、图纸上的每个标注为什么这么改，才是更需要花时间学的。\n\n晚上在工位泡了杯咖啡，把今天的修改意见逐条记下来。虽然累，但看到自己的图被采用还是挺有成就感的。",
+    images: [communityImage("laptop-desk")],
+    likes: 66, favorites: 30, views: 540,
+  },
+  {
+    id: "p_15", authorId: "u_buyer", category: "study", area: "东校区", days: 4, hours: 4,
+    title: "一周写完课程论文的时间安排",
+    content: "这学期三门课都要交课程论文，摸索出一套一周完成的时间安排。\n\n周一到周二先定题目和框架，只读综述和老师给的参考文献，不急着动笔。周三把大纲拆成小节，每天写两节，先写完再改。周五统一检查引用格式和图表编号，最后留半天通读一遍。\n\n最重要的经验是不要把查资料和写作混在一起，容易一天下来好像很忙但一个字没写。",
+    images: [communityImage("library-study")],
+    likes: 51, favorites: 38, views: 430,
+  },
+  {
+    id: "p_16", authorId: "u_chen", category: "market", area: "西校区", days: 5, hours: 0,
+    title: "社团招新季｜雅马哈吉他和滑板便宜出",
+    content: "大一社团招新时买的雅马哈 F310，陪了我两年，音色很稳，琴颈没有变形，送加厚琴包、变调夹和新弦。\n\n滑板是沸点入门双翘板，轮子顺滑，适合新手代步和练 ollie，板底有正常磨痕。社团季想入坑的同学可以来西区当面试弹、试滑，两件一起带走还能小刀。",
+    listingId: "l_23",
+    images: [listingImage("yamaha-guitar"), listingImage("skateboard")],
+    likes: 44, favorites: 19, views: 390,
+  },
+  {
+    id: "p_17", authorId: "u_seller", category: "market", area: "东校区", days: 6, hours: 0,
+    title: "上岸啦！考研英语真题和收纳箱一起出",
+    content: "今年考研顺利上岸，把用过的一套黄皮书真题和自己整理的作文模板笔记整理出来了，只做了阅读部分并订正过。\n\n另外还有三个折叠收纳箱，搬宿舍买了没用上，米白色可以叠放。两样都在主页闲置里，东区食堂门口可以当面看。祝正在备考的学弟学妹也顺利上岸。",
+    listingId: "l_09",
+    images: [listingImage("kaoyan-english"), listingImage("storage-boxes")],
+    likes: 33, favorites: 14, views: 320,
+  },
+];
+
+type SeedComment = { id: string; postId: string; authorId: string; content: string; days: number; hours: number };
+
+const postCommentsData: SeedComment[] = [
+  { id: "cm_01", postId: "p_01", authorId: "u_chen", content: "三楼靠窗那排确实舒服，下午四点的光特别适合拍照。", days: 0, hours: 0.5 },
+  { id: "cm_02", postId: "p_01", authorId: "u_tang", content: "补充一个，四楼北侧人更少，但是插座比较少。", days: 0, hours: 0.3 },
+  { id: "cm_03", postId: "p_01", authorId: "u_seller", content: "收藏了，期末周就按这个路线去占座。", days: 0, hours: 0.2 },
+  { id: "cm_04", postId: "p_02", authorId: "u_buyer", content: "请问可以带自己的电脑去试笔吗？", days: 0, hours: 1.2 },
+  { id: "cm_05", postId: "p_02", authorId: "u_seller", content: "成色很好，原装笔也在，感觉挺值的。", days: 0, hours: 0.8 },
+  { id: "cm_06", postId: "p_03", authorId: "u_tang", content: "手撕鸡微辣，不吃辣的记得提前说。", days: 0, hours: 2 },
+  { id: "cm_07", postId: "p_03", authorId: "u_chen", content: "明天中午就去试试，十二元也太划算了。", days: 0, hours: 1.5 },
+  { id: "cm_08", postId: "p_04", authorId: "u_buyer", content: "周三晚上可以，配速刚好跟得上，举手！", days: 0, hours: 4 },
+  { id: "cm_09", postId: "p_04", authorId: "u_chen", content: "我也来，不过可能要晚十分钟到操场。", days: 0, hours: 3 },
+  { id: "cm_10", postId: "p_05", authorId: "u_buyer", content: "提前试投影比例这点太真实了，我们上次也折腾了好久。", days: 0, hours: 5 },
+  { id: "cm_11", postId: "p_05", authorId: "u_seller", content: "结论先行的汇报确实听起来更清楚。", days: 0, hours: 4.5 },
+  { id: "cm_12", postId: "p_06", authorId: "u_tang", content: "透明抽屉盒链接可以分享一下吗，看着很能装。", days: 0, hours: 8 },
+  { id: "cm_13", postId: "p_06", authorId: "u_buyer", content: "增高架真的值得，桌面立刻清爽很多。", days: 0, hours: 7.5 },
+  { id: "cm_14", postId: "p_06", authorId: "u_seller", content: "预算 200 能做成这样太厉害了。", days: 0, hours: 7 },
+  { id: "cm_15", postId: "p_07", authorId: "u_buyer", content: "K3 茶轴手感怎么样，图书馆用会吵吗？", days: 0, hours: 10 },
+  { id: "cm_16", postId: "p_08", authorId: "u_chen", content: "留白真的重要，我的作品集就是塞太满了。", days: 1, hours: 0.5 },
+  { id: "cm_17", postId: "p_09", authorId: "u_seller", content: "很实用，下周面试就用这个三段式改简历。", days: 1, hours: 2 },
+  { id: "cm_18", postId: "p_09", authorId: "u_buyer", content: "想问一下反问环节一般问哪三个问题？", days: 1, hours: 1.5 },
+  { id: "cm_19", postId: "p_10", authorId: "u_tang", content: "摄影搭子加一，周六下午有空。", days: 1, hours: 5 },
+  { id: "cm_20", postId: "p_10", authorId: "u_chen", content: "手机党可以参加吗，主要想学学构图。", days: 1, hours: 4.5 },
+  { id: "cm_21", postId: "p_11", authorId: "u_buyer", content: "错题分类这个方法很好，之前一直只是抄解析。", days: 2, hours: 1 },
+  { id: "cm_22", postId: "p_11", authorId: "u_tang", content: "请问黄皮书还在出吗，想收一套。", days: 2, hours: 0.5 },
+  { id: "cm_23", postId: "p_12", authorId: "u_chen", content: "湖边那段路晚上风很舒服，推荐。", days: 2, hours: 4 },
+  { id: "cm_24", postId: "p_13", authorId: "u_seller", content: "显示器接 MacBook 一根线就能用吗？", days: 2, hours: 6 },
+  { id: "cm_25", postId: "p_14", authorId: "u_tang", content: "现场跑一跑真的比只在电脑前画图收获大。", days: 3, hours: 12 },
+  { id: "cm_26", postId: "p_15", authorId: "u_seller", content: "把查资料和写作分开，这条太有用了。", days: 4, hours: 1 },
+  { id: "cm_27", postId: "p_16", authorId: "u_buyer", content: "吉他还在吗？想周末去西区看看琴颈。", days: 4, hours: 20 },
+];
+
+const postLikesData = [
+  { postId: "p_02", userId: "u_buyer" },
+  { postId: "p_05", userId: "u_buyer" },
+  { postId: "p_06", userId: "u_buyer" },
+  { postId: "p_09", userId: "u_buyer" },
+  { postId: "p_11", userId: "u_buyer" },
+  { postId: "p_12", userId: "u_buyer" },
+  { postId: "p_05", userId: "u_seller" },
+  { postId: "p_06", userId: "u_tang" },
+  { postId: "p_09", userId: "u_tang" },
+  { postId: "p_01", userId: "u_chen" },
+  { postId: "p_11", userId: "u_chen" },
+  { postId: "p_08", userId: "u_buyer" },
+];
+
+const postFavoritesData = [
+  { postId: "p_02", userId: "u_buyer" },
+  { postId: "p_05", userId: "u_buyer" },
+  { postId: "p_06", userId: "u_buyer" },
+  { postId: "p_08", userId: "u_buyer" },
+  { postId: "p_09", userId: "u_buyer" },
+  { postId: "p_11", userId: "u_seller" },
+  { postId: "p_06", userId: "u_tang" },
+  { postId: "p_01", userId: "u_chen" },
+];
+
+const userFollowsData = [
+  { followerId: "u_buyer", followingId: "u_chen" },
+  { followerId: "u_buyer", followingId: "u_tang" },
+  { followerId: "u_buyer", followingId: "u_seller" },
+  { followerId: "u_seller", followingId: "u_chen" },
+  { followerId: "u_seller", followingId: "u_tang" },
+  { followerId: "u_chen", followingId: "u_buyer" },
+  { followerId: "u_chen", followingId: "u_tang" },
+  { followerId: "u_tang", followingId: "u_buyer" },
+  { followerId: "u_tang", followingId: "u_chen" },
+];
+
 async function main() {
   loadRootEnv();
   const db = getDb();
@@ -216,6 +466,7 @@ async function main() {
   await pool.query("SET FOREIGN_KEY_CHECKS=0");
   const tables = [
     "audit_logs", "sensitive_words", "announcements", "notifications", "reports", "reviews",
+    "post_comments", "post_favorites", "post_likes", "post_images", "posts", "user_follows",
     "meetup_orders", "messages", "conversations", "recent_views", "favorites", "listing_images",
     "listings", "categories", "campus_verifications", "sessions", "verification_codes", "users",
   ];
@@ -339,6 +590,73 @@ async function main() {
     { userId: "u_buyer", listingId: "l_27", viewedAt: daysAgo(1) },
   ]);
 
+  const commentCounts = new Map<string, number>();
+  for (const comment of postCommentsData) {
+    commentCounts.set(comment.postId, (commentCounts.get(comment.postId) ?? 0) + 1);
+  }
+  for (const post of postsData) {
+    const createdAt = daysAgo(post.days, post.hours);
+    await db.insert(posts).values({
+      id: post.id,
+      authorId: post.authorId,
+      title: post.title,
+      content: post.content,
+      category: post.category,
+      campusArea: post.area,
+      listingId: post.listingId ?? null,
+      likeCount: post.likes,
+      favoriteCount: post.favorites,
+      commentCount: commentCounts.get(post.id) ?? 0,
+      viewCount: post.views,
+      status: "published",
+      createdAt,
+      updatedAt: createdAt,
+    });
+    await db.insert(postImages).values(
+      post.images.map((image, index) => ({
+        id: `pimg_${post.id}_${index + 1}`,
+        postId: post.id,
+        url: image.url,
+        width: image.width,
+        height: image.height,
+        sortOrder: index,
+        createdAt,
+      })),
+    );
+  }
+
+  await db.insert(postComments).values(
+    postCommentsData.map((comment) => ({
+      id: comment.id,
+      postId: comment.postId,
+      authorId: comment.authorId,
+      content: comment.content,
+      status: "visible" as const,
+      createdAt: daysAgo(comment.days, comment.hours),
+    })),
+  );
+
+  await db.insert(postLikes).values(
+    postLikesData.map((like) => ({
+      ...like,
+      createdAt: daysAgo(0, 2),
+    })),
+  );
+
+  await db.insert(postFavorites).values(
+    postFavoritesData.map((favorite) => ({
+      ...favorite,
+      createdAt: daysAgo(0, 4),
+    })),
+  );
+
+  await db.insert(userFollows).values(
+    userFollowsData.map((follow) => ({
+      ...follow,
+      createdAt: daysAgo(3),
+    })),
+  );
+
   await db.insert(reports).values([
     { id: "r_1", reporterId: "u_buyer", targetType: "listing", targetId: "l_22", reason: "fake", detail: "香水价格明显低于市场价，描述比较含糊，想请管理员核实。", status: "open", createdAt: daysAgo(0, 4) },
     { id: "r_2", reporterId: "u_seller", targetType: "listing", targetId: "l_04", reason: "other", detail: "误触举报，实际没有问题。", status: "dismissed", handledBy: "u_admin", resolution: "举报人误触，驳回。", createdAt: daysAgo(5), handledAt: daysAgo(4) },
@@ -360,6 +678,9 @@ async function main() {
     { id: "n_3", userId: "u_buyer", type: "order", title: "面交已完成", body: "「传播学概论 第二版」交易完成，快去评价一下这次体验吧。", link: "/orders", readAt: daysAgo(1), createdAt: daysAgo(2) },
     { id: "n_4", userId: "u_pending", type: "system", title: "校园认证已提交", body: "管理员会在一个工作日内完成审核，通过后即可发布闲置。", link: "/me", createdAt: daysAgo(0, 5) },
     { id: "n_5", userId: "u_chen", type: "message", title: "你有 1 条新消息", body: "林小满 在「iPad Air 5 64G 蓝色 带原装笔」的会话中给你留言。", link: "/messages/c_1", createdAt: hoursFromNow(-3) },
+    { id: "n_6", userId: "u_tang", type: "post_like", title: "有人赞了你的笔记", body: "你的笔记「第一次小组汇报拿 A，这些细节真的很加分」收到了一个新的赞。", link: "/community/p_05", createdAt: hoursFromNow(-5) },
+    { id: "n_7", userId: "u_buyer", type: "post_comment", title: "有人评论了你的笔记", body: "沈清和：三楼靠窗那排确实舒服，下午四点的光特别适合拍照。", link: "/community/p_01", createdAt: hoursFromNow(-1) },
+    { id: "n_8", userId: "u_buyer", type: "follow", title: "你有了一位新关注者", body: "有同学关注了你，去主页看看 TA 的笔记吧。", link: "/community/user/u_chen", createdAt: daysAgo(2) },
   ]);
 
   await db.insert(auditLogs).values([
@@ -371,7 +692,7 @@ async function main() {
   await db.delete(verificationCodes);
   await db.delete(sessions);
 
-  console.log(`种子数据完成：${listingsData.length} 件闲置、6 个演示账号，统一密码 Demo123456!`);
+  console.log(`种子数据完成：${listingsData.length} 件闲置、${postsData.length} 条校园圈笔记、6 个演示账号，统一密码 Demo123456!`);
   await closeDb();
   process.exit(0);
 }

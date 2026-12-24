@@ -72,6 +72,27 @@ export function toDatetimeLocalValue(date: Date): string {
   )}:${pad(date.getMinutes())}`;
 }
 
+export type PostCursor = {
+  createdAt: number;
+  id: string;
+};
+
+export function encodePostCursor(cursor: PostCursor): string {
+  return `${cursor.createdAt}:${cursor.id}`;
+}
+
+export function decodePostCursor(raw: string | null | undefined): PostCursor | null {
+  if (!raw) return null;
+  const separator = raw.indexOf(":");
+  if (separator <= 0) return null;
+  const createdAtRaw = raw.slice(0, separator);
+  const id = raw.slice(separator + 1);
+  if (!/^\d{10,16}$/.test(createdAtRaw) || !/^[A-Za-z0-9_-]{1,40}$/.test(id)) return null;
+  const createdAt = Number(createdAtRaw);
+  if (!Number.isFinite(createdAt)) return null;
+  return { createdAt, id };
+}
+
 export function pageRange(total: number, page: number, size: number): number[] {
   const pages = Math.max(1, Math.ceil(total / size));
   const current = Math.min(Math.max(1, page), pages);
