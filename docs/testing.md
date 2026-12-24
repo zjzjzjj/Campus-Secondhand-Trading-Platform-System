@@ -6,13 +6,15 @@
 
 | 层次 | 工具 | 位置 | 覆盖内容 |
 | --- | --- | --- | --- |
-| 领域单元测试 | Vitest | `packages/shared/src/__tests__/domain.test.ts` | 20 项：面交状态机迁移、权限判断、闲置与笔记校验、钱包充值金额校验、AI 选品 query 校验、分类树构建/子树/路径/叶子判断、游标编解码、价格与敏感词工具 |
+| 领域单元测试 | Vitest | `packages/shared/src/__tests__/domain.test.ts` | 20 项：交易订单状态机迁移（含 `paid` 待收货与 `receive`）、权限判断（含仅买家可确认收货、`paid` 不可取消）、闲置与笔记校验、钱包充值/提现金额校验、余额购买参数校验、AI 选品 query 校验、分类树构建/子树/路径/叶子判断、游标编解码、价格与敏感词工具 |
 | Web 单元测试 | Vitest | `apps/web/src/lib/__tests__/utils.test.ts` | 站内跳转白名单、价格格式、文本截断、类名合并、头像渐变 |
 | 核心接口集成冒烟 | Node 脚本 `fetch` | `apps/web/scripts/api-smoke.mjs` | 60 项断言：注册登录、认证审核、上传、发布、搜索、收藏、聊天打码、拒绝/取消、并发预约、交接码权限、评价、举报、封禁、退出 |
 | 校园圈接口冒烟 | Node 脚本 `fetch` | `apps/web/scripts/community-smoke.mjs` | 51 项断言：发现/关注流、分类搜索、游标分页、发布校验、关联闲置权限、点赞收藏评论幂等、关注、举报、后台隐藏恢复删除 |
+| 余额支付与提现接口冒烟 | Node 脚本 `fetch` | `apps/web/scripts/payment-smoke.mjs` | 35 项断言：未认证/本人购买/余额不足拦截、余额直购扣款与卖家入账、双向流水、商品立即下架、订单待收货/买家确认收货/卖家无权确认/互评、10 并发抢购、演示提现与超余额/零金额校验 |
 | 浏览器 E2E | Playwright | `apps/web/e2e/smoke.spec.ts` | 8 个关键场景 × 桌面 Chromium 与移动 Chromium，共 16 项；新增校园圈刷帖互动与带图发布关联闲置 |
 | 视觉与响应式 | Playwright 脚本 | `apps/web/scripts/ui-check.mjs` | 1440 / 768 / 375 三档宽度，32 张截图，覆盖首页、闲置、社区、发布、个人主页、后台，检查横向溢出与 console/page error |
 | 新功能验收 | Playwright 脚本 | `apps/web/scripts/visual-check.mjs` | 首页 AI 选品入口、AI 选品提交与结果（桌面 + 手机）、多级分类筛选页、发布页大类→子类级联、钱包演示充值（520→570）、订单/用户主页双信誉与评价、后台分类树，检查溢出与模型型号不外露 |
+| 余额支付界面验收 | Playwright 脚本 | `apps/web/scripts/payment-visual.mjs` | 25 项检查：桌面端余额购买弹窗→待收货→已售出→确认收货→互评入口、买家扣款与提现流水、卖家待收货与货款入账、手机端详情购买入口/弹窗/钱包/订单，检查溢出与 console/page error |
 
 另有静态检查与构建验证：`pnpm lint`、`pnpm typecheck`、`pnpm build`，以及关闭数据库连接（指向无效端口）验证 Next.js 生产构建不依赖构建期数据库查询。
 
@@ -23,7 +25,8 @@ AI 发布助手与识图写作依赖外部智谱 API，未纳入 CI 自动化断
 - 闲置发布页：上传实物图后点击“识图生成文案”自动回填标题、描述、叶子分类与成色，并同步切换大类选择；请求失败时返回 502/503 并在页面提示，不阻断手动发布。
 - 校园圈发布页：上传分享图并填写主题后点击“识图生成优质笔记”自动回填标题、分类“学习”与正文。
 - AI 选品助手：`POST /api/ai/search-advisor` 输入「我是大三计算机专业的，准备考研」返回选品摘要、考研资料 / 公共课教材 / 专业课教材 / 键盘鼠标等分类链接与 8 件商品；手机视口下同样展示；模型超时或限流时使用本地规则兜底。
-- 余额演示充值：`POST /api/wallet/recharge` 充 88 元后余额 520→608 元并生成流水；`visual-check.mjs` 通过 UI 快捷充值 50 元验证 520→570 元并刷新流水列表；种子重置后恢复初始余额。
+- 余额演示充值与提现：`POST /api/wallet/recharge` 充 88 元后余额 520→608 元并生成流水；`visual-check.mjs` 通过 UI 快捷充值 50 元验证 520→570 元并刷新流水列表；`payment-smoke.mjs` 验证提现 50 元生成 `withdraw` 负数流水、超余额与零金额返回 422；`payment-visual.mjs` 通过 UI 快捷提现 20 元验证 425→405 元；种子重置后恢复初始余额。
+- 余额直购闭环：`payment-smoke.mjs` 验证买家 520→425、卖家 1280→1375、商品立即 `sold` 并从搜索移除、订单待收货、卖家不可确认收货、买家确认后完成并可互评；10 并发抢购仅 1 单成功且只扣款/入账一次；`payment-visual.mjs` 在桌面与手机视口验证购买弹窗、待收货订单与确认收货界面。
 
 ## 2. 本地最终验证结果
 
@@ -37,9 +40,11 @@ AI 发布助手与识图写作依赖外部智谱 API，未纳入 CI 自动化断
 | 生产构建 | `pnpm build` | 通过；无效 `DATABASE_URL` 下构建同样通过 |
 | 核心 API 冒烟 | `pnpm --filter @campus/web exec node scripts/api-smoke.mjs` | 60 通过 / 0 失败 |
 | 校园圈 API 冒烟 | `pnpm --filter @campus/web exec node scripts/community-smoke.mjs` | 51 通过 / 0 失败 |
+| 余额支付与提现 API 冒烟 | `pnpm --filter @campus/web exec node scripts/payment-smoke.mjs` | 35 通过 / 0 失败 |
 | Playwright E2E | `pnpm test:e2e` | 16 通过 / 0 失败 |
 | 响应式检查 | `pnpm --filter @campus/web exec node scripts/ui-check.mjs` | 32 张截图，overflow 全为 0，ISSUES: none |
 | 新功能验收 | `pnpm --filter @campus/web exec node scripts/visual-check.mjs` | 全项通过：AI 选品、级联分类、钱包 520→570、双信誉评价、后台分类树；overflow 全为 0，VISUAL ISSUES: none |
+| 余额支付界面验收 | `pnpm --filter @campus/web exec node scripts/payment-visual.mjs` | 25 项通过 / 0 问题：桌面买家 520→425→405、卖家 1280→1375、待收货→确认收货→互评入口、手机端详情/弹窗/钱包/订单；overflow 全为 0 |
 
 ## 3. 复现步骤
 
@@ -104,6 +109,20 @@ pnpm --filter @campus/web exec node scripts/visual-check.mjs
 
 脚本覆盖 AI 选品（真实调用一次，桌面与手机各一次）、多级分类筛选、发布页大类→子类级联、钱包快捷充值 50 元、订单与用户主页信誉评价、后台分类树，并检查页面不出现任何模型型号；输出 `new-*.png` 到 `.data/screenshots`。脚本会真实执行一次演示充值，结束后执行 `pnpm db:seed` 恢复初始数据。
 
+### 3.6 余额直购与提现验收脚本
+
+```bash
+# 接口冒烟：会真实扣款、下单与提现，并产生评价；运行后重新 seed 恢复演示数据
+pnpm db:seed
+pnpm --filter @campus/web exec node scripts/payment-smoke.mjs
+
+# 界面验收：会真实完成一笔 l_06 余额购买并确认收货，再提现 20 元；运行前建议先重启服务清空限流桶
+pnpm db:seed
+pnpm --filter @campus/web exec node scripts/payment-visual.mjs
+```
+
+`payment-smoke.mjs` 固定使用 `l_06`（¥95）与 `l_07`（¥28）两件种子商品，依次验证未认证/本人/余额不足拦截、支付成功与双方余额流水、商品立即售出、重复购买冲突、卖家无权确认收货、买家确认收货与互评、10 并发仅 1 单成功、提现成功与超余额/零金额校验。`payment-visual.mjs` 覆盖桌面端买家、卖家、买家确认收货与手机端 13 张截图，输出 `payment-*.png` 到 `.data/screenshots`；两套脚本结束后请执行 `pnpm db:seed` 恢复初始余额 520 / 1280 元。
+
 ## 4. 验收点与测试对应
 
 | 验收点 | 自动化或人工验证 |
@@ -126,7 +145,11 @@ pnpm --filter @campus/web exec node scripts/visual-check.mjs
 | 多级分类与叶子校验 | `api-smoke.mjs` 发布用叶子分类 `31`（宿舍电器）；单元测试覆盖子树/路径/叶子函数；`visual-check.mjs` 验证「数码电子 → 手机 / 耳机音箱」级联 |
 | 买卖信誉与 5 分评价 | `getReviewsForUser` 展示在商品详情、用户主页、个人中心；订单卡片显示对方信誉；历史 24 组双向评价 + 2 条核心评价，信誉分保留 1 位小数 |
 | AI 选品推荐 | `search-advisor` 接口与 `visual-check.mjs` 双端验证，返回考研资料 / 教材 / 8 件商品，响应不泄漏模型字段到界面 |
-| 演示余额充值 | `rechargeWallet` 事务行锁 + 流水；API 实测 520→608，UI 实测 520→570；种子后重置为 520 |
+| 演示余额充值与提现 | `rechargeWallet` / `withdrawWallet` 事务行锁 + 流水；API 实测充值 520→608，UI 实测充值 520→570；提现 50 元后生成 `withdraw` 负数流水，UI 提现 20 元后 425→405；超余额与零金额返回 422；种子后重置为 520 |
+| 余额直购：买家扣款、卖家入账与双方流水 | `payment-smoke.mjs`：买家 520→425（`payment` -95 流水），卖家 1280→1375（`income` +95 流水）；余额不足返回 402 且双方余额不变 |
+| 余额直购：支付后商品下架并显示已售出 | `payment-smoke.mjs` 检查详情页出现「已售出」、搜索列表不再包含 `l_06`、重复购买返回 409；`payment-visual.mjs` 验证界面 |
+| 余额直购：待收货、协商交付与确认收货 | `payment-smoke.mjs` 与 `payment-visual.mjs`：买家订单待收货并显示协商入口，卖家看到「等待买家确认收货」；卖家调用确认收货返回 403，买家确认后订单完成并可评价 |
+| 余额直购：并发抢购不超卖、不重复扣款 | `payment-smoke.mjs` 第 5 节：`l_07` 10 并发请求 1 个 201、9 个 409，买家只扣 28 元、卖家只入账 28 元、仅 1 笔支付流水 |
 
 ### 超时回收手工验证记录
 
@@ -149,9 +172,11 @@ WHERE id = 'o_pending';
 - 表单校验错误以中文提示展示；图片上传非法文件返回明确错误；发布含敏感词内容被拦截并提示具体词语。
 - 登录页演示账号一键登录、验证码自动填入、退出登录后访问 `/orders` 跳转登录页。
 - 管理后台处置举报、认证、封禁后可在概览页最近操作中看到对应中文动作与操作人。
+- 手机端（390px）打开商品详情，确认标题、价格与「余额购买 / 申请面交」操作卡位于图片之后、描述与同类闲置之前；点击「余额购买」弹出确认弹窗，展示当前余额、支付后余额、三步流程与选填留言，且无横向滚动；在手机端订单页可查看待收货与已完成订单。
 
 ## 6. 已知验证限制
 
 - 本机无 Docker，`docker compose up` 未实机运行；已通过无效端口构建验证与本地进程同构验证覆盖镜像内构建、迁移、种子与运行时逻辑，CI 工作流也包含 MySQL 服务下的完整 E2E 步骤。
 - 邮件验证码在演示模式下通过接口返回；SMTP 真实发送路径需配置 `SMTP_*` 后自测。
-- 接口限流按 IP 或用户存于单进程内存（含登录 10 次/10 分钟、发笔记 8 次/10 分钟、评论 20 次/分钟），多实例部署需改为 Redis 实现；连续高频自动化测试时需重启服务或在脚本中控制登录次数。
+- 接口限流按 IP 或用户存于单进程内存（含登录 10 次/10 分钟、发笔记 8 次/10 分钟、评论 20 次/分钟、余额购买与提现各 20 次/10 分钟），多实例部署需改为 Redis 实现；连续高频自动化测试时需重启服务或在脚本中控制登录次数。
+- 余额直购支付成功后不支持取消或退款；充值与提现为演示操作，不接入真实支付渠道或银行卡，不会产生真实资金往来。

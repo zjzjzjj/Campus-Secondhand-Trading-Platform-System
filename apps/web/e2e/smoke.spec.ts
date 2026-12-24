@@ -95,13 +95,13 @@ test("校园圈可以刷帖、按分类筛选并点赞收藏评论", async ({ pa
 
     await page.getByRole("link", { name: /Sony WH-1000XM4/ }).first().click();
     await expect(page.getByRole("heading", { name: /Sony WH-1000XM4/ }).first()).toBeVisible();
-    await expect(page.getByText("安心面交小提醒")).toBeVisible();
+    await expect(page.getByText("交易与交付小提醒")).toBeVisible();
   });
 
   test("买家登录、查看面交订单和交接码", async ({ page }) => {
     await loginAs(page, "buyer");
     await page.goto("/orders");
-    await expect(page.getByRole("heading", { name: "面交订单" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "交易订单" })).toBeVisible();
     await expect(page.getByText("我的面交交接码")).toBeVisible();
     await expect(page.getByText("482916")).toBeVisible();
     await expect(page.getByText("西昊人体工学椅 M57 带脚托")).toBeVisible();
@@ -123,7 +123,7 @@ test("校园圈可以刷帖、按分类筛选并点赞收藏评论", async ({ pa
     await page.goto("/me/listings");
     await expect(page.getByRole("heading", { name: "我的闲置" })).toBeVisible();
     await expect(page.getByText("西昊人体工学椅 M57 带脚托")).toBeVisible();
-    await expect(page.getByText("面交流程中").first()).toBeVisible();
+    await expect(page.getByText("交易流程中").first()).toBeVisible();
   });
 
   test("未认证用户进入发布页会看到认证引导", async ({ page }) => {

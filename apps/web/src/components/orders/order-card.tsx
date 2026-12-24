@@ -11,7 +11,9 @@ import {
   KeyRound,
   MapPin,
   MessageSquareText,
+  PackageCheck,
   Star,
+  Wallet,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,9 +30,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 
-const steps = ["提交申请", "卖家确认", "当面交接", "交易完成"];
+const MEETUP_STEPS = ["提交申请", "卖家确认", "当面交接", "交易完成"];
+const BALANCE_STEPS = ["余额支付", "协商交付", "确认收货", "交易完成"];
 
-function stepIndex(status: OrderStatus) {
+function stepIndex(status: OrderStatus, paymentMode: OrderListDTO["paymentMode"]) {
+  if (paymentMode === "balance") {
+    if (status === "paid") return 2;
+    if (status === "completed") return 4;
+    return 0;
+  }
   if (status === "pending_seller") return 1;
   if (status === "confirmed") return 2;
   if (status === "completed") return 4;
@@ -80,6 +88,11 @@ export function OrderCard({ order }: { order: OrderListDTO }) {
     await callApi(`/api/orders/${order.id}/cancel`, { reason: "" }, "面交已取消，商品重新上架");
   }
 
+  async function receive() {
+    if (!window.confirm("确认已经收到物品了吗？确认收货后交易将完成，之后可以互相评价。")) return;
+    await callApi(`/api/orders/${order.id}/receive`, undefined, "已确认收货，交易完成");
+  }
+
   async function submitReview(event: React.FormEvent) {
     event.preventDefault();
     const ok = await callApi(
@@ -96,22 +109,29 @@ export function OrderCard({ order }: { order: OrderListDTO }) {
   const statusTone =
     order.status === "pending_seller"
       ? "amber"
-      : order.status === "confirmed"
+      : order.status === "confirmed" || order.status === "paid"
         ? "green"
         : order.status === "completed"
           ? "neutral"
           : "red";
+  const isBalanceOrder = order.paymentMode === "balance";
+  const steps = isBalanceOrder ? BALANCE_STEPS : MEETUP_STEPS;
   const active = order.status === "pending_seller" || order.status === "confirmed";
-  const currentStep = stepIndex(order.status);
+  const awaitingReceipt = isBalanceOrder && order.status === "paid";
+  const currentStep = stepIndex(order.status, order.paymentMode);
   const meetupDate = new Date(order.meetupAt);
+  const paidDate = order.paidAt ? new Date(order.paidAt) : null;
   const expiredOrCancelled = order.status === "cancelled" || order.status === "expired";
 
   return (
     <article className="surface overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-forest-900/10 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Badge tone={order.role === "buyer" ? "blue" : "lime"}>
             {order.role === "buyer" ? "我买到的" : "我卖出的"}
+          </Badge>
+          <Badge tone={isBalanceOrder ? "green" : "neutral"}>
+            {isBalanceOrder ? "余额购买" : "面交预约"}
           </Badge>
           <span className="text-[11px] text-ink-muted">订单号 {order.id.slice(0, 8).toUpperCase()}</span>
           <span className="hidden text-[11px] text-ink-muted sm:inline">
@@ -198,28 +218,59 @@ export function OrderCard({ order }: { order: OrderListDTO }) {
           ) : null}
 
           <div className="mt-4 grid gap-2 rounded-2xl bg-forest-50/60 p-3.5 text-xs sm:grid-cols-2">
-            <div className="flex items-start gap-2">
-              <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" />
-              <div>
-                <p className="text-ink-muted">约定面交时间</p>
-                <p className="mt-0.5 font-semibold text-ink">
-                  {meetupDate.toLocaleString("zh-CN", {
-                    month: "numeric",
-                    day: "numeric",
-                    weekday: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" />
-              <div>
-                <p className="text-ink-muted">面交地点</p>
-                <p className="mt-0.5 font-semibold text-ink">{order.meetupSpot}</p>
-              </div>
-            </div>
+            {isBalanceOrder ? (
+              <>
+                <div className="flex items-start gap-2">
+                  <Wallet className="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" />
+                  <div>
+                    <p className="text-ink-muted">余额支付</p>
+                    <p className="mt-0.5 font-semibold text-ink">
+                      {formatPrice(order.paidCents ?? order.priceCents)}
+                      {paidDate
+                        ? ` · ${paidDate.toLocaleString("zh-CN", {
+                            month: "numeric",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}`
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2">
+                  <PackageCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" />
+                  <div>
+                    <p className="text-ink-muted">线下交付</p>
+                    <p className="mt-0.5 font-semibold text-ink">和卖家协商送达 · 可参考 {order.meetupSpot}</p>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-start gap-2">
+                  <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" />
+                  <div>
+                    <p className="text-ink-muted">约定面交时间</p>
+                    <p className="mt-0.5 font-semibold text-ink">
+                      {meetupDate.toLocaleString("zh-CN", {
+                        month: "numeric",
+                        day: "numeric",
+                        weekday: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" />
+                  <div>
+                    <p className="text-ink-muted">面交地点</p>
+                    <p className="mt-0.5 font-semibold text-ink">{order.meetupSpot}</p>
+                  </div>
+                </div>
+              </>
+            )}
             {order.note ? (
               <div className="flex items-start gap-2 sm:col-span-2">
                 <MessageSquareText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" />
@@ -230,6 +281,14 @@ export function OrderCard({ order }: { order: OrderListDTO }) {
               </div>
             ) : null}
           </div>
+
+          {awaitingReceipt ? (
+            <div className="mt-3 rounded-2xl border border-forest-700/15 bg-lime-soft/60 px-3.5 py-3 text-xs leading-5 text-forest-900/80">
+              {order.role === "buyer"
+                ? "卖家已收到款项。请在站内消息和卖家约定线下交付时间、地点，收到物品并确认无误后再点击右侧「确认收货」。"
+                : "买家已付款，款项已进入你的余额。请及时通过站内消息联系买家协商线下交付，买家确认收货后交易完成。"}
+            </div>
+          ) : null}
 
           {expiredOrCancelled ? (
             <div className="mt-3 rounded-2xl bg-coral-soft px-3.5 py-3 text-xs leading-5 text-[#a13820]">
@@ -245,6 +304,16 @@ export function OrderCard({ order }: { order: OrderListDTO }) {
               <p className="mt-1 flex items-center gap-1 text-[11px] text-ink-muted">
                 <Clock3 className="h-3 w-3" />
                 {order.status === "pending_seller" ? "卖家 12 小时内未确认会自动关闭" : "超时未完成会自动关闭并重新上架"}
+              </p>
+            ) : awaitingReceipt ? (
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-ink-muted">
+                <Clock3 className="h-3 w-3" />
+                {order.role === "buyer" ? "收到物品并确认无误后，点击确认收货" : "等待买家收到物品后确认收货"}
+              </p>
+            ) : isBalanceOrder && order.status === "completed" ? (
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-ink-muted">
+                <CheckCircle2 className="h-3 w-3" />
+                款项已结算到卖家余额，双方可互评
               </p>
             ) : null}
           </div>
@@ -316,6 +385,45 @@ export function OrderCard({ order }: { order: OrderListDTO }) {
             </div>
           ) : null}
 
+          {awaitingReceipt && order.role === "buyer" ? (
+            <div className="space-y-2">
+              <Button
+                type="button"
+                className="w-full"
+                loading={busy === `/api/orders/${order.id}/receive`}
+                onClick={receive}
+              >
+                <PackageCheck className="h-4 w-4" /> 确认收货
+              </Button>
+              <Link
+                href="/messages"
+                className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-forest-900/15 bg-paper text-xs font-semibold text-forest-800 transition hover:border-forest-500 hover:bg-forest-50"
+              >
+                去站内消息协商交付
+              </Link>
+              <p className="text-center text-[10px] leading-4 text-ink-muted">
+                确认收货后交易完成，款项已支付给卖家，之后可以互相评价。
+              </p>
+            </div>
+          ) : null}
+
+          {awaitingReceipt && order.role === "seller" ? (
+            <div className="space-y-2 rounded-2xl border border-forest-700/15 bg-forest-50 p-3.5">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-forest-900">
+                <Wallet className="h-3.5 w-3.5" /> 等待买家确认收货
+              </p>
+              <p className="text-[11px] leading-5 text-ink-muted">
+                买家已支付 {formatPrice(order.paidCents ?? order.priceCents)}，请通过站内消息约定时间地点完成线下交付，等待买家确认收货。
+              </p>
+              <Link
+                href="/messages"
+                className="flex h-9 w-full items-center justify-center rounded-xl bg-forest-800 text-xs font-semibold text-paper transition hover:bg-forest-700"
+              >
+                联系买家协商交付
+              </Link>
+            </div>
+          ) : null}
+
           {active ? (
             <Button
               type="button"
@@ -347,7 +455,7 @@ export function OrderCard({ order }: { order: OrderListDTO }) {
                 </div>
               ) : !reviewOpen ? (
                 <Button type="button" variant="lime" className="w-full" onClick={() => setReviewOpen(true)}>
-                  <Star className="h-4 w-4" /> 评价这次面交
+                  <Star className="h-4 w-4" /> 评价这次交易
                 </Button>
               ) : (
                 <form onSubmit={submitReview} className="rounded-2xl border border-forest-900/10 bg-cream/70 p-3">
@@ -378,7 +486,7 @@ export function OrderCard({ order }: { order: OrderListDTO }) {
                   <Textarea
                     value={reviewText}
                     onChange={(event) => setReviewText(event.target.value)}
-                    placeholder="说说物品是否如实描述、对方是否准时（选填）"
+                    placeholder="说说物品是否如实描述、交付是否顺畅（选填）"
                     maxLength={300}
                     className="mt-2 min-h-16 bg-paper text-xs"
                   />

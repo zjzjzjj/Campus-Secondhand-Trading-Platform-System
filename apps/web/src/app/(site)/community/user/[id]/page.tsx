@@ -43,8 +43,8 @@ export default async function CommunityUserPage({
 
   const { user } = profile;
   const reputationCards = [
-    { key: "seller", label: "卖家信誉", hint: "作为卖家收到的面交评价", data: reputation.seller },
-    { key: "buyer", label: "买家信誉", hint: "作为买家收到的面交评价", data: reputation.buyer },
+    { key: "seller", label: "卖家信誉", hint: "作为卖家收到的交易评价", data: reputation.seller },
+    { key: "buyer", label: "买家信誉", hint: "作为买家收到的交易评价", data: reputation.buyer },
   ] as const;
 
   return (
@@ -221,7 +221,7 @@ export default async function CommunityUserPage({
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="font-display text-xl font-extrabold tracking-tight text-ink">交易评价</h2>
-            <p className="mt-1 text-xs text-ink-muted">来自真实面交订单的买卖双方互评，满分 5 分，评价不可修改。</p>
+            <p className="mt-1 text-xs text-ink-muted">来自真实交易订单的买卖双方互评，满分 5 分，评价不可修改。</p>
           </div>
           <div className="flex flex-wrap gap-2 text-[11px] text-ink-muted">
             <span className="rounded-full bg-cream/70 px-2.5 py-1">

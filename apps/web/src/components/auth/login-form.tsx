@@ -10,7 +10,7 @@ import { Field, Input } from "@/components/ui/input";
 import { safeNextPath } from "@/lib/utils";
 
 const demoAccounts = [
-  { label: "买家 · 林小满", email: "buyer@demo.edu.cn", hint: "有收藏、聊天和待面交订单" },
+  { label: "买家 · 林小满", email: "buyer@demo.edu.cn", hint: "有收藏、聊天和交易订单" },
   { label: "卖家 · 陈予安", email: "seller@demo.edu.cn", hint: "有在售商品和待确认申请" },
   { label: "管理员", email: "admin@demo.edu.cn", hint: "进入管理后台处理举报与审核" },
 ];
@@ -79,7 +79,7 @@ export function LoginForm({ next }: { next?: string }) {
       <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-ink">
         欢迎回到<span className="text-gradient-ink">青禾集市</span>
       </h1>
-      <p className="mt-2 text-sm leading-6 text-ink-muted">登录后继续聊天、查看面交订单，或者发布新的闲置。</p>
+      <p className="mt-2 text-sm leading-6 text-ink-muted">登录后继续聊天、查看交易订单，或者发布新的闲置。</p>
 
       <form onSubmit={onSubmit} className="mt-7 space-y-4">
         <Field label="邮箱" required>

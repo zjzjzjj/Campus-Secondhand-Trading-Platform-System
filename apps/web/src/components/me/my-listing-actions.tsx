@@ -68,7 +68,7 @@ export function MyListingActions({
         </Button>
       ) : null}
       {status === "reserved" ? (
-        <span className="text-xs text-ink-muted">面交流程中，先去订单页处理</span>
+        <span className="text-xs text-ink-muted">交易流程中，先去订单页处理</span>
       ) : null}
     </div>
   );

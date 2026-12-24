@@ -25,12 +25,12 @@ const rules = [
   {
     icon: <Eye className="h-5 w-5" />,
     title: "当场验货再确认",
-    desc: "电子产品现场开机检查屏幕、电池和配件；教材翻看缺页和笔记；运动用品检查结构是否完好。",
+    desc: "电子产品现场开机检查屏幕、电池和配件；教材翻看缺页和笔记；运动用品检查结构是否完好。余额购买也建议和卖家约定公共区域交付，确认收到且无误后再确认收货。",
   },
   {
     icon: <KeyRound className="h-5 w-5" />,
-    title: "用交接码完成交易",
-    desc: "买家出示 6 位交接码，卖家核验后订单才完成。不要把交接码提前发给对方，也不要在未验货时确认。",
+    title: "确认无误再完成交易",
+    desc: "面交由买家出示 6 位交接码、卖家核验后完成；余额购买在收到物品后由买家点击「确认收货」。未验货或未收到物品前不要完成确认。",
   },
   {
     icon: <MessageCircleMore className="h-5 w-5" />,
@@ -48,12 +48,12 @@ export default function SafetyPage() {
             <ShieldCheck className="h-4 w-4" /> 青禾集市安全指南
           </span>
           <h1 className="mt-5 max-w-2xl font-display text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
-            线下当面交易，
+            线下当面交付，
             <br />
             把安心放在第一位。
           </h1>
           <p className="mt-5 max-w-xl text-[15px] leading-7 text-forest-50/75">
-            集市不收取任何在线款项，也不提供资金托管。所有交易都由买卖双方在校园里当面完成，请务必遵守以下四条基本原则。
+            集市支持余额直购与面交预约，充值和提现仅作演示，不接入真实支付。余额购买支付成功后商品立即下架并结算给卖家，请双方通过站内消息协商线下交付，收到物品确认无误后由买家确认收货。
           </p>
         </div>
       </div>

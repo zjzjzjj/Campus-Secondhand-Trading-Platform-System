@@ -361,10 +361,10 @@ export default async function HomePage() {
                 <h2 className="mt-2 font-display text-3xl font-extrabold leading-tight">
                   三个步骤，
                   <br />
-                  完成一次安心的面交
+                  完成一次安心的交易
                 </h2>
                 <p className="mt-4 max-w-sm text-sm leading-6 text-forest-800/80">
-                  不接在线支付，不碰资金。约在校园公共区域，当面验货、扫码确认，把风险降到最低。
+                  支持余额直购与面交预约，支付成功后商品立即下架；约在校园公共区域验货，收到物品再确认收货。
                 </p>
                 <ButtonLink href="/sell" className="mt-7 bg-forest-950 text-lime hover:bg-forest-900" size="lg">
                   发布我的闲置
@@ -383,14 +383,14 @@ export default async function HomePage() {
                 {
                   icon: <MessageCircleMore className="h-5 w-5" />,
                   step: "02",
-                  title: "聊清楚细节，约定面交",
-                  desc: "在站内沟通成色、配件和价格，选定双方都方便的时间和校园公共地点。",
+                  title: "聊清楚细节，选择交易方式",
+                  desc: "用余额直接购买，或和卖家约定面交时间地点；支付后可在站内消息里协商线下交付。",
                 },
                 {
                   icon: <Handshake className="h-5 w-5" />,
                   step: "03",
-                  title: "当面验货，用交接码完成",
-                  desc: "见面验货后，买家出示 6 位交接码，卖家核验即完成交易，双方可以互相评价。",
+                  title: "当面验货，确认后完成",
+                  desc: "面交出示 6 位交接码完成；余额购买在收到物品后点击确认收货。完成后双方可以互相评价。",
                 },
               ].map((item) => (
                 <div key={item.step} className="group flex gap-4 py-6 first:pt-8 last:pb-8 sm:py-7">

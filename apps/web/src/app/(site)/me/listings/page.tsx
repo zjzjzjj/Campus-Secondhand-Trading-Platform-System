@@ -87,7 +87,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
               <Link href={`/listings/${item.id}`} className="relative h-40 w-full shrink-0 overflow-hidden rounded-2xl bg-forest-50 sm:h-28 sm:w-36">
                 {item.imageUrl ? <img src={item.imageUrl} alt={item.title} className="h-full w-full object-cover" /> : null}
                 {item.status === "reserved" ? (
-                  <span className="absolute left-2 top-2 rounded-full bg-forest-950/80 px-2 py-0.5 text-[10px] font-medium text-white">面交流程中</span>
+                  <span className="absolute left-2 top-2 rounded-full bg-forest-950/80 px-2 py-0.5 text-[10px] font-medium text-white">交易流程中</span>
                 ) : null}
               </Link>
               <div className="min-w-0 flex-1">

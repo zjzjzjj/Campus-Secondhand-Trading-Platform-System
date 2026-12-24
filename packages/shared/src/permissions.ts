@@ -58,7 +58,7 @@ export function isOrderParticipant(
 
 export function statusTone(status: OrderStatus): "amber" | "green" | "neutral" | "red" {
   if (status === "pending_seller") return "amber";
-  if (status === "confirmed") return "green";
+  if (status === "confirmed" || status === "paid") return "green";
   if (status === "completed") return "neutral";
   return "red";
 }

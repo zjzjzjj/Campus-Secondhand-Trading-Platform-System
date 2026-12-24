@@ -367,12 +367,16 @@ export const meetupOrders = mysqlTable(
     status: mysqlEnum("status", [
       "pending_seller",
       "confirmed",
+      "paid",
       "completed",
       "cancelled",
       "expired",
     ])
       .notNull()
       .default("pending_seller"),
+    paymentMode: mysqlEnum("payment_mode", ["meetup", "balance"]).notNull().default("meetup"),
+    paidCents: int("paid_cents"),
+    paidAt: datetime("paid_at", { mode: "date" }),
     meetupAt: datetime("meetup_at", { mode: "date" }).notNull(),
     meetupSpot: varchar("meetup_spot", { length: 120 }).notNull(),
     note: varchar("note", { length: 300 }),
@@ -425,7 +429,15 @@ export const balanceTransactions = mysqlTable(
     userId: varchar("user_id", { length: 36 })
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    type: mysqlEnum("balance_tx_type", ["recharge", "gift", "payment", "refund", "adjust"])
+    type: mysqlEnum("balance_tx_type", [
+      "recharge",
+      "gift",
+      "payment",
+      "refund",
+      "adjust",
+      "income",
+      "withdraw",
+    ])
       .notNull()
       .default("recharge"),
     amountCents: int("amount_cents").notNull(),

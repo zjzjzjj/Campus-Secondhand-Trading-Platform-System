@@ -56,7 +56,7 @@ export default async function AdminDashboardPage() {
   const statCards = [
     { label: "注册用户", value: totalUsers, sub: `${verifiedUsers} 人已校园认证`, icon: <UsersRound className="h-5 w-5" />, tone: "bg-forest-50 text-forest-800", href: "/admin/users" },
     { label: "闲置总数", value: totalListings, sub: `${listingCounts.active ?? 0} 件在售 · ${listingCounts.sold ?? 0} 件已售`, icon: <PackageSearch className="h-5 w-5" />, tone: "bg-[#fff2d8] text-[#9b6a17]", href: "/admin/listings" },
-    { label: "面交订单", value: totalOrders, sub: `${orderCounts.completed ?? 0} 单已完成`, icon: <CheckCircle2 className="h-5 w-5" />, tone: "bg-sky-soft text-[#265364]", href: "/admin/listings" },
+    { label: "交易订单", value: totalOrders, sub: `${orderCounts.paid ?? 0} 单待收货 · ${orderCounts.completed ?? 0} 单已完成`, icon: <CheckCircle2 className="h-5 w-5" />, tone: "bg-sky-soft text-[#265364]", href: "/admin/listings" },
     { label: "待办事项", value: pendingVerifications + openReports, sub: `${pendingVerifications} 条认证 · ${openReports} 条举报`, icon: <ShieldCheck className="h-5 w-5" />, tone: "bg-coral-soft text-[#b34930]", href: pendingVerifications > 0 ? "/admin/verifications" : "/admin/reports" },
   ];
 
@@ -72,6 +72,7 @@ export default async function AdminDashboardPage() {
   const orderBars = [
     { label: "待卖家确认", value: orderCounts.pending_seller ?? 0, color: "bg-[#d8a13d]" },
     { label: "待面交", value: orderCounts.confirmed ?? 0, color: "bg-forest-600" },
+    { label: "待收货", value: orderCounts.paid ?? 0, color: "bg-[#4f9c7b]" },
     { label: "已完成", value: orderCounts.completed ?? 0, color: "bg-forest-300" },
     { label: "已取消/超时", value: (orderCounts.cancelled ?? 0) + (orderCounts.expired ?? 0), color: "bg-[#c9c4b5]" },
   ];
@@ -130,8 +131,8 @@ export default async function AdminDashboardPage() {
         <section className="surface p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-display text-lg font-bold text-ink">面交流程漏斗</h2>
-              <p className="mt-0.5 text-xs text-ink-muted">共 {totalOrders} 笔面交订单</p>
+              <h2 className="font-display text-lg font-bold text-ink">订单流转</h2>
+              <p className="mt-0.5 text-xs text-ink-muted">共 {totalOrders} 笔交易订单（含余额直购与面交预约）</p>
             </div>
             <span className="rounded-full bg-forest-50 px-2.5 py-1 text-[11px] font-medium text-forest-700">
               完成率 {totalOrders ? Math.round(((orderCounts.completed ?? 0) / totalOrders) * 100) : 0}%

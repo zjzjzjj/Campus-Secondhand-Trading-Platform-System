@@ -25,6 +25,7 @@ export const LISTING_STATUS_LABEL: Record<string, string> = {
 export const ORDER_STATUS_LABEL: Record<string, string> = {
   pending_seller: "待卖家确认",
   confirmed: "待面交",
+  paid: "待收货",
   completed: "已完成",
   cancelled: "已取消",
   expired: "已超时",
@@ -33,6 +34,7 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
 export const ORDER_STATUS_HINT: Record<string, string> = {
   pending_seller: "等待卖家确认这次面交申请",
   confirmed: "双方按约定时间地点当面验货交易",
+  paid: "已支付成功，请和卖家协商线下交付，收到物品后确认收货",
   completed: "交易已完成，可以互相评价",
   cancelled: "订单已取消，商品重新上架",
   expired: "订单超时关闭，商品重新上架",

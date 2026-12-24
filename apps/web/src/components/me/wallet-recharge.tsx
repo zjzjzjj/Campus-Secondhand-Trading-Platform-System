@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownLeft, Loader2, Plus, ShieldCheck, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Loader2, Plus, ShieldCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { cn, yuan } from "@/lib/utils";
 
 export type WalletTransactionItem = {
   id: string;
-  type: "recharge" | "gift" | "payment" | "refund" | "adjust";
+  type: "recharge" | "gift" | "payment" | "refund" | "adjust" | "income" | "withdraw";
   amountCents: number;
   balanceAfterCents: number;
   description: string;
@@ -15,12 +15,15 @@ export type WalletTransactionItem = {
 };
 
 const QUICK_AMOUNTS = [50, 100, 200, 500];
+const WITHDRAW_QUICK_AMOUNTS = [20, 50, 100, 200];
 const TYPE_LABEL: Record<WalletTransactionItem["type"], string> = {
   recharge: "余额充值",
   gift: "平台赠送",
   payment: "订单支付",
   refund: "订单退款",
   adjust: "余额调整",
+  income: "售出货款",
+  withdraw: "余额提现",
 };
 
 export function WalletRecharge({
@@ -35,6 +38,9 @@ export function WalletRecharge({
   const [amount, setAmount] = useState("100");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [withdrawAmount, setWithdrawAmount] = useState("50");
+  const [withdrawLoading, setWithdrawLoading] = useState(false);
+  const [withdrawError, setWithdrawError] = useState<string | null>(null);
 
   async function recharge(value: number) {
     if (!Number.isFinite(value) || value < 1) {
@@ -64,6 +70,41 @@ export function WalletRecharge({
       toast.error(message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function withdraw(value: number) {
+    if (!Number.isFinite(value) || value < 1) {
+      setWithdrawError("请输入至少 1 元的提现金额");
+      return;
+    }
+    if (value > 5000) {
+      setWithdrawError("单次演示提现最多 5000 元");
+      return;
+    }
+    if (Math.round(value * 100) > balanceCents) {
+      setWithdrawError("提现金额超过当前可用余额");
+      return;
+    }
+    setWithdrawLoading(true);
+    setWithdrawError(null);
+    try {
+      const response = await fetch("/api/wallet/withdraw", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ amountYuan: Number(value.toFixed(2)) }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.ok) throw new Error(json.error ?? "提现失败，请稍后再试");
+      setBalanceCents(json.data.balanceCents);
+      setTransactions((current) => [json.data.transaction as WalletTransactionItem, ...current]);
+      toast.success(`演示提现 ${yuan(Math.abs(json.data.transaction.amountCents))} 成功`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "提现失败，请稍后再试";
+      setWithdrawError(message);
+      toast.error(message);
+    } finally {
+      setWithdrawLoading(false);
     }
   }
 
@@ -150,15 +191,78 @@ export function WalletRecharge({
 
           <p className="relative mt-4 flex items-start gap-2 text-[11px] leading-5 text-paper/60">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-lime/80" />
-            演示余额仅用于展示交易与充值流程，不会产生真实扣款；面交订单仍按线下当面交易流程完成，暂不自动扣减余额。
+            余额可直接用于购买站内闲置，支付成功后款项实时进入卖家余额；充值与提现均为演示功能，不接入真实支付，不会产生真实扣款或打款。
           </p>
+        </section>
+
+        <section className="surface p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+                <ArrowUpRight className="h-4 w-4 text-forest-700" /> 余额提现
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-muted">演示提现会减少可用余额并写入流水，不会真实打款到银行卡</p>
+            </div>
+            <span className="rounded-full bg-[#fff2d8] px-2.5 py-1 text-[11px] font-medium text-[#9b6a17]">仅作演示</span>
+          </div>
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="withdraw-amount" className="text-[11px] text-ink-muted">
+                提现金额（1–5000 元，可用 {yuan(balanceCents)}）
+              </label>
+              <div className="mt-1.5 flex h-11 items-center gap-2 rounded-xl border border-forest-900/15 bg-cream/50 px-3 focus-within:border-forest-500">
+                <span className="text-sm font-semibold text-ink-muted">¥</span>
+                <input
+                  id="withdraw-amount"
+                  type="number"
+                  min={1}
+                  max={5000}
+                  step="0.01"
+                  inputMode="decimal"
+                  value={withdrawAmount}
+                  onChange={(event) => setWithdrawAmount(event.target.value)}
+                  className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={withdrawLoading}
+              onClick={() => void withdraw(Number(withdrawAmount))}
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-forest-900/15 bg-paper px-5 text-sm font-bold text-forest-900 transition hover:border-forest-600 hover:bg-forest-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {withdrawLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUpRight className="h-4 w-4" />}
+              {withdrawLoading ? "处理中…" : "演示提现"}
+            </button>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {WITHDRAW_QUICK_AMOUNTS.map((value) => (
+              <button
+                key={value}
+                type="button"
+                disabled={withdrawLoading || Math.round(value * 100) > balanceCents}
+                onClick={() => {
+                  setWithdrawAmount(String(value));
+                  void withdraw(value);
+                }}
+                className="rounded-full border border-forest-900/10 bg-cream/60 px-3 py-1.5 text-xs font-medium text-ink-soft transition hover:border-forest-500 hover:bg-forest-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                提 ¥{value}
+              </button>
+            ))}
+          </div>
+          {withdrawError ? (
+            <p className="mt-3 rounded-xl bg-coral-soft px-3 py-2 text-xs text-[#a13820]" role="alert">
+              {withdrawError}
+            </p>
+          ) : null}
         </section>
 
         <section className="surface p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-bold text-ink">余额流水</h2>
-              <p className="mt-0.5 text-xs text-ink-muted">最近 30 条充值、赠送与交易记录</p>
+              <p className="mt-0.5 text-xs text-ink-muted">最近 30 条充值、提现、货款与交易记录</p>
             </div>
             <span className="rounded-full bg-forest-50 px-2.5 py-1 text-[11px] font-medium text-forest-700">
               共 {transactions.length} 条
@@ -172,7 +276,7 @@ export function WalletRecharge({
           ) : (
             <ul className="mt-4 divide-y divide-forest-900/8">
               {transactions.map((item) => {
-                const positive = item.type === "recharge" || item.type === "gift" || item.type === "refund";
+                const positive = item.amountCents > 0;
                 return (
                   <li key={item.id} className="flex items-center gap-3 py-3.5 first:pt-1 last:pb-0">
                     <span
@@ -181,7 +285,7 @@ export function WalletRecharge({
                         positive ? "bg-forest-50 text-forest-700" : "bg-[#fff2d8] text-[#9b6a17]",
                       )}
                     >
-                      <ArrowDownLeft className={cn("h-4 w-4", !positive && "rotate-180")} />
+                      {positive ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-ink">{TYPE_LABEL[item.type] ?? item.type}</p>
@@ -191,7 +295,7 @@ export function WalletRecharge({
                     </div>
                     <div className="shrink-0 text-right">
                       <p className={cn("text-sm font-bold", positive ? "text-forest-700" : "text-[#9b6a17]")}>
-                        {positive ? "+" : "-"}{yuan(item.amountCents)}
+                        {positive ? "+" : "-"}{yuan(Math.abs(item.amountCents))}
                       </p>
                       <p className="mt-0.5 text-[10px] text-ink-muted">余额 {yuan(item.balanceAfterCents)}</p>
                     </div>
@@ -209,22 +313,22 @@ export function WalletRecharge({
           <ul className="mt-3 space-y-3 text-xs leading-5 text-ink-soft">
             <li className="flex gap-2.5">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-forest-500" />
-              余额可用于后续站内担保交易与退款展示，当前版本先开放展示与演示充值。
+              余额可直接用于购买闲置，支付时买家余额扣减、卖家余额同步增加，商品立即标记为已售出。
             </li>
             <li className="flex gap-2.5">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-forest-500" />
-              每次充值都会记录金额、变动后余额与时间，方便随时核对。
+              支付后请通过站内消息和卖家协商线下交付，收到并确认无误后在订单页点击「确认收货」，交易才会完成。
             </li>
             <li className="flex gap-2.5">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-forest-500" />
-              线下见面时仍建议当面验货、当面确认收货，不要脱离平台私下转账。
+              充值与提现均为演示操作，不接入真实支付或银行卡，每次变动都会记录金额、变动后余额与时间。
             </li>
           </ul>
         </div>
         <div className="rounded-3xl border border-forest-900/10 bg-lime-soft/70 p-5">
-          <p className="text-sm font-bold text-forest-900">校园面交小贴士</p>
+          <p className="text-sm font-bold text-forest-900">校园交付小贴士</p>
           <p className="mt-2 text-xs leading-5 text-forest-900/70">
-            约在图书馆、教学楼大厅等公共区域见面，验货无误后再确认完成订单；遇到问题保留站内聊天记录。
+            建议在图书馆、教学楼大厅等公共区域线下交付，收到物品确认无误后再点击确认收货；遇到问题保留站内聊天记录。
           </p>
         </div>
       </aside>

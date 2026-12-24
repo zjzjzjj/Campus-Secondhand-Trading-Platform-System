@@ -21,7 +21,7 @@ export default function MessagesIndexPage() {
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         <ButtonLink href="/listings" variant="lime" size="md">去逛闲置</ButtonLink>
-        <ButtonLink href="/orders" variant="outline" size="md">查看面交订单</ButtonLink>
+        <ButtonLink href="/orders" variant="outline" size="md">查看交易订单</ButtonLink>
       </div>
       <div className="mt-8 flex items-center gap-1.5 text-[11px] text-ink-muted">
         <ShieldCheck className="h-3.5 w-3.5 text-forest-600" />

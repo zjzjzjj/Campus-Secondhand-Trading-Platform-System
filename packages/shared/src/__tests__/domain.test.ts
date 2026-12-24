@@ -15,8 +15,10 @@ import {
   orderCreateSchema,
   postCommentSchema,
   postInputSchema,
+  purchaseOrderSchema,
   registerSchema,
   walletRechargeSchema,
+  walletWithdrawSchema,
 } from "../validation";
 import {
   buildCategoryTree,
@@ -34,11 +36,14 @@ describe("order state machine", () => {
     expect(canTransitionOrder("confirmed", "completed")).toBe(true);
     expect(canTransitionOrder("completed", "cancelled")).toBe(false);
     expect(canTransitionOrder("cancelled", "confirmed")).toBe(false);
+    expect(canTransitionOrder("paid", "completed")).toBe(true);
+    expect(canTransitionOrder("paid", "cancelled")).toBe(false);
   });
 
   it("maps order status to listing status", () => {
     expect(listingStatusForOrder("pending_seller")).toBe("reserved");
     expect(listingStatusForOrder("confirmed")).toBe("reserved");
+    expect(listingStatusForOrder("paid")).toBe("sold");
     expect(listingStatusForOrder("completed")).toBe("sold");
     expect(listingStatusForOrder("cancelled")).toBe("active");
     expect(listingStatusForOrder("expired")).toBe("active");
@@ -52,12 +57,17 @@ describe("order state machine", () => {
     expect(canPerformOrderAction("confirmed", "complete", "buyer")).toBe(false);
     expect(canPerformOrderAction("completed", "review", "buyer")).toBe(true);
     expect(canPerformOrderAction("cancelled", "review", "seller")).toBe(false);
+    expect(canPerformOrderAction("paid", "receive", "buyer")).toBe(true);
+    expect(canPerformOrderAction("paid", "receive", "seller")).toBe(false);
+    expect(canPerformOrderAction("paid", "cancel", "buyer")).toBe(false);
   });
 
   it("computes next statuses and hides handover code before confirmation", () => {
     expect(nextOrderStatus("pending_seller", "confirm")).toBe("confirmed");
     expect(nextOrderStatus("confirmed", "complete")).toBe("completed");
     expect(nextOrderStatus("confirmed", "cancel")).toBe("cancelled");
+    expect(nextOrderStatus("paid", "receive")).toBe("completed");
+    expect(() => nextOrderStatus("paid", "cancel")).toThrow();
     expect(() => nextOrderStatus("completed", "cancel")).toThrow();
     expect(shouldRevealHandoverCode("pending_seller", "buyer")).toBe(false);
     expect(shouldRevealHandoverCode("confirmed", "buyer")).toBe(true);
@@ -206,6 +216,11 @@ describe("validation", () => {
     expect(walletRechargeSchema.safeParse({ amountYuan: 0.5 }).success).toBe(false);
     expect(walletRechargeSchema.safeParse({ amountYuan: 5001 }).success).toBe(false);
     expect(walletRechargeSchema.safeParse({ amountYuan: 10.999 }).success).toBe(false);
+    expect(walletWithdrawSchema.safeParse({ amountYuan: 50 }).success).toBe(true);
+    expect(walletWithdrawSchema.safeParse({ amountYuan: 0 }).success).toBe(false);
+    expect(walletWithdrawSchema.safeParse({ amountYuan: 5001 }).success).toBe(false);
+    expect(purchaseOrderSchema.safeParse({ listingId: "l_01" }).success).toBe(true);
+    expect(purchaseOrderSchema.safeParse({ listingId: "" }).success).toBe(false);
     expect(aiSearchAdvisorSchema.safeParse({ query: "我是大三计算机专业的，准备考研" }).success).toBe(true);
     expect(aiSearchAdvisorSchema.safeParse({ query: "a" }).success).toBe(false);
   });

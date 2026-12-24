@@ -1,6 +1,6 @@
 # 数据模型与 ER 图
 
-数据库共 24 张表，使用 MySQL 8、InnoDB、`utf8mb4` 字符集。迁移文件位于 `packages/db/drizzle/0000_init.sql`（首版 18 张表，并在末尾追加了 `listings` 的 ngram 全文索引 `listings_fulltext_idx`）与 `0001_community.sql`（校园圈 6 张表与 `reports.target_type` 扩展）。
+数据库共 24 张表，使用 MySQL 8、InnoDB、`utf8mb4` 字符集。迁移文件位于 `packages/db/drizzle/0000_init.sql`（首版 18 张表，并在末尾追加了 `listings` 的 ngram 全文索引 `listings_fulltext_idx`）、`0001_community.sql`（校园圈 6 张表与 `reports.target_type` 扩展）、`0002_catalog_wallet.sql`（多级分类与余额）与 `0003_balance_purchase.sql`（余额直购订单字段、待收货状态与流水类型扩展）。
 
 ## ER 图
 
@@ -90,7 +90,7 @@ erDiagram
   balance_transactions {
     varchar id PK
     varchar user_id FK
-    enum type "recharge | gift | payment | refund | adjust"
+    enum type "recharge | gift | payment | refund | adjust | income | withdraw"
     int amount_cents
     int balance_after_cents
     varchar description
@@ -158,7 +158,10 @@ erDiagram
     datetime meetup_at
     varchar meetup_spot
     text note
-    enum status "pending_seller | confirmed | completed | cancelled | expired"
+    enum status "pending_seller | confirmed | paid | completed | cancelled | expired"
+    enum payment_mode "meetup | balance"
+    int paid_cents
+    datetime paid_at
     varchar handover_code
     datetime confirmed_at
     datetime completed_at
@@ -223,11 +226,11 @@ erDiagram
 
 | 领域 | 表 | 关键约束 |
 | --- | --- | --- |
-| 账号 | `users`、`sessions`、`verification_codes`、`balance_transactions` | 邮箱唯一；会话主键为令牌摘要；余额流水按用户与时间索引，充值在事务内更新 `users.balance_cents` |
+| 账号 | `users`、`sessions`、`verification_codes`、`balance_transactions` | 邮箱唯一；会话主键为令牌摘要；余额流水按用户与时间索引，充值、提现与余额直购均在事务内更新 `users.balance_cents` 并写流水 |
 | 校园认证 | `campus_verifications` | 记录审核人、审核备注与时间 |
 | 商品 | `categories`、`listings`、`listing_images`、`favorites`、`recent_views` | `categories.parent_id` 自关联形成大类/子类两级；商品只关联叶子分类；收藏 `(user_id, listing_id)` 唯一；全文索引覆盖标题与描述 |
 | 沟通 | `conversations`、`messages` | 会话绑定商品与买卖双方，维护双方未读数 |
-| 面交 | `meetup_orders`、`reviews` | 评价 `(order_id, reviewer_id)` 唯一；按订单卖家字段区分评价角色，分别汇总买/卖家信誉；活跃订单唯一性由事务行锁保证 |
+| 交易订单 | `meetup_orders`、`reviews` | 评价 `(order_id, reviewer_id)` 唯一；按订单卖家字段区分评价角色，分别汇总买/卖家信誉；`payment_mode` 区分面交预约与余额直购，活跃订单唯一性由事务行锁保证 |
 | 治理 | `reports`、`sensitive_words`、`audit_logs` | 敏感词唯一；管理员操作留痕；举报目标类型支持 `listing / user / message / post / comment` |
 | 通知 | `notifications`、`announcements` | 通知读取时间，公告发布状态 |
 | 校园圈 | `posts`、`post_images`、`post_likes`、`post_favorites`、`post_comments`、`user_follows` | 笔记按状态与时间索引；图片保存宽高；点赞/收藏/关注使用联合主键防重；评论软隐藏 |
@@ -327,7 +330,7 @@ erDiagram
   balance_transactions {
     varchar id PK
     varchar user_id FK
-    enum type "recharge | gift | payment | refund | adjust"
+    enum type "recharge | gift | payment | refund | adjust | income | withdraw"
     int amount_cents
     int balance_after_cents
     varchar description
@@ -339,5 +342,34 @@ erDiagram
 | --- | --- |
 | `categories.parent_id` | 自关联外键（`ON DELETE RESTRICT`）；`NULL` 表示 6 个顶层大类，非空表示 36 个子分类；迁移中追加子类 INSERT 并将原 30 件商品按 `CASE` 映射到叶子分类 |
 | `users.balance_cents` | 演示余额（分），默认 0；种子为买家、卖家等演示账号设置初始余额 |
-| `balance_transactions` | 记录余额变动类型、金额、变动后余额与说明；Index `(user_id, created_at)` 支持最近流水查询；充值在事务内锁定用户行后更新余额并插入流水 |
+| `balance_transactions` | 记录余额变动类型、金额、变动后余额与说明；Index `(user_id, created_at)` 支持最近流水查询；充值、提现与余额直购在事务内锁定用户行后更新余额并插入流水 |
 | 商品目录数据 | 种子导入 520 条目录商品（36 子类各 15 条，`cl_0001`–`cl_0520`）、24 条历史成交商品与订单、24 组双向评价以及 10 位新增卖家；图片存于 `apps/web/public/demo/catalog`，来源见 `CREDITS.md` |
+
+## 余额直购与提现（0003）
+
+`0003_balance_purchase.sql` 扩展面交订单表与余额流水枚举，不新增数据表：
+
+```mermaid
+erDiagram
+  meetup_orders {
+    varchar id PK
+    enum status "pending_seller | confirmed | paid | completed | cancelled | expired"
+    enum payment_mode "meetup | balance"
+    int paid_cents
+    datetime paid_at
+  }
+  balance_transactions {
+    varchar id PK
+    enum type "recharge | gift | payment | refund | adjust | income | withdraw"
+    int amount_cents
+    int balance_after_cents
+  }
+```
+
+| 变更 | 说明 |
+| --- | --- |
+| `meetup_orders.status` | 新增 `paid`（待收货）；余额直购支付成功后写入 `paid`，仅买家可确认收货进入 `completed`，`paid` 不可取消 |
+| `meetup_orders.payment_mode` | 新增枚举 `meetup / balance`，默认 `meetup` 且非空，用于复用同一订单表承载面交预约与余额直购 |
+| `meetup_orders.paid_cents` / `paid_at` | 记录余额直购实付金额与支付时间；订单 DTO 的 `priceCents` 优先取 `paidCents` |
+| `balance_transactions.type` | 新增 `income`（卖家售出货款，正数）与 `withdraw`（演示提现，负数）；买家余额购买使用 `payment` 负数流水 |
+| 种子兼容 | 既有面交种子数据不传新字段，依赖 `payment_mode` 默认值 `meetup`；重新执行 `pnpm db:seed` 后演示账号余额恢复初始值 |

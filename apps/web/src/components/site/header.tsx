@@ -126,11 +126,11 @@ export function SiteFooter() {
             <span className="font-display text-lg font-bold text-white">青禾集市</span>
           </div>
           <p className="mt-4 max-w-xs text-sm leading-6 text-forest-100/70">
-            让每一件闲置，在校园里找到下一位主人。线下当面验货，安心又环保。
+            让每一件闲置，在校园里找到下一位主人。余额直购或线下当面验货，安心又环保。
           </p>
           <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-forest-100/80">
             <ShieldCheck className="h-3.5 w-3.5 text-lime" />
-            仅支持线下当面交易，请勿提前转账
+            支持余额直购与线下面交，请勿站外转账
           </div>
         </div>
         <div>
@@ -148,7 +148,7 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-2.5 text-sm text-forest-50/80">
             <li><Link href="/community/new" className="hover:text-lime">发布笔记</Link></li>
             <li><Link href="/sell" className="hover:text-lime">发布闲置</Link></li>
-            <li><Link href="/orders" className="hover:text-lime">面交订单</Link></li>
+            <li><Link href="/orders" className="hover:text-lime">交易订单</Link></li>
             <li><Link href="/me/favorites" className="hover:text-lime">我的收藏</Link></li>
             <li><Link href="/me/verify" className="hover:text-lime">校园认证</Link></li>
           </ul>

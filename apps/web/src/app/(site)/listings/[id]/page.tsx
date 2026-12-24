@@ -27,12 +27,14 @@ import { getCurrentUser } from "@/lib/auth";
 import { getListingDetail, getSimilarListings, isFavorited, recordListingView } from "@/lib/listings";
 import { getReviewsForUser } from "@/lib/reputation";
 import { expireStaleOrders } from "@/lib/orders";
+import { getBalanceCents } from "@/lib/wallet";
 import { Avatar, Stars } from "@/components/ui/avatar";
 import { Badge, ConditionBadge, VerificationBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { FavoriteButton } from "@/components/site/favorite-button";
 import { ImageGallery } from "@/components/site/image-gallery";
 import { ContactSellerButton, ReserveButton } from "@/components/site/listing-actions";
+import { BalancePurchaseButton } from "@/components/site/balance-purchase-button";
 import { ListingGrid } from "@/components/site/listing-card";
 import { ReportDialog } from "@/components/site/report-dialog";
 
@@ -59,10 +61,11 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
     await recordListingView(id, user?.id);
   }
 
-  const [similar, favorited, sellerReviews] = await Promise.all([
+  const [similar, favorited, sellerReviews, walletBalanceCents] = await Promise.all([
     getSimilarListings(listing, 4),
     user ? isFavorited(user.id, id) : Promise.resolve(false),
     getReviewsForUser(listing.sellerId, 3),
+    user ? getBalanceCents(user.id).catch(() => 0) : Promise.resolve(0),
   ]);
 
   const statusTone =
@@ -88,14 +91,16 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
         <span className="line-clamp-1 max-w-[220px] text-ink-soft">{listing.title}</span>
       </nav>
 
-      <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_390px] lg:gap-9">
-        <div className="min-w-0">
-          <ImageGallery
-            images={listing.images.map((image) => ({ id: image.id, url: image.url }))}
-            title={listing.title}
-          />
+      <div className="mt-5 flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_390px] lg:gap-x-9 lg:gap-y-0">
+        <div className="contents">
+          <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1">
+            <ImageGallery
+              images={listing.images.map((image) => ({ id: image.id, url: image.url }))}
+              title={listing.title}
+            />
+          </div>
 
-          <section className="mt-6 rounded-3xl border border-forest-900/10 bg-paper p-5 shadow-card sm:p-7">
+          <section className="order-3 rounded-3xl border border-forest-900/10 bg-paper p-5 shadow-card sm:p-7 lg:col-start-1 lg:row-start-2 lg:mt-6">
             <div className="flex items-center justify-between gap-4">
               <h2 className="font-display text-lg font-bold text-ink">物品描述</h2>
               <span className="text-xs text-ink-muted">发布于 {relativeTime(listing.publishedAt ?? listing.createdAt)}</span>
@@ -105,19 +110,19 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
             <div className="mt-6 grid gap-3 border-t border-forest-900/10 pt-6 sm:grid-cols-3">
               <DetailFact icon={<Tag className="h-4 w-4" />} label="成色" value={CONDITION_LABEL[listing.condition] ?? listing.condition} />
               <DetailFact icon={<MapPin className="h-4 w-4" />} label="所在区域" value={listing.campusArea} />
-              <DetailFact icon={<Sparkles className="h-4 w-4" />} label="交易方式" value="线下当面验货" />
+              <DetailFact icon={<Sparkles className="h-4 w-4" />} label="交易方式" value="余额直购 / 线下当面" />
             </div>
           </section>
 
-          <section className="mt-5 rounded-3xl border border-[#e8c98a]/60 bg-[#fff9ed] p-5 sm:p-6">
+          <section className="order-4 rounded-3xl border border-[#e8c98a]/60 bg-[#fff9ed] p-5 sm:p-6 lg:col-start-1 lg:row-start-3 lg:mt-5">
             <div className="flex items-start gap-3.5">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-[#9b6a17] shadow-sm">
                 <ShieldAlert className="h-5 w-5" />
               </span>
               <div>
-                <h3 className="text-sm font-bold text-ink">安心面交小提醒</h3>
+                <h3 className="text-sm font-bold text-ink">交易与交付小提醒</h3>
                 <p className="mt-1.5 text-sm leading-6 text-ink-soft/85">
-                  约在校园公共区域见面，现场检查物品后再完成交接。集市不提供在线支付，任何要求提前转账、扫码付款或点击陌生链接的行为都要警惕。
+                  可以选择「余额购买」直接支付，支付成功后商品立即下架，请通过站内消息和卖家协商线下交付，收到物品确认无误后到订单页点击「确认收货」；也可以沿用面交预约，见面验货后再完成交易。不要脱离平台向陌生账号转账或点击陌生链接。
                 </p>
                 <Link href="/safety" className="mt-2 inline-flex text-xs font-semibold text-[#8b5e12] underline underline-offset-4">
                   阅读完整安全指南
@@ -127,7 +132,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
           </section>
 
           {similar.length > 0 ? (
-            <section className="mt-10">
+            <section className="order-6 lg:col-start-1 lg:row-start-4 lg:mt-10">
               <div className="mb-4 flex items-end justify-between">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-forest-600">You may also like</p>
@@ -142,8 +147,8 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
           ) : null}
         </div>
 
-        <aside className="lg:sticky lg:top-24 lg:h-fit">
-          <div className="rounded-3xl border border-forest-900/10 bg-paper p-5 shadow-card sm:p-6">
+        <aside className="contents lg:sticky lg:top-24 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:flex lg:h-fit lg:flex-col lg:gap-4">
+          <div className="order-2 rounded-3xl border border-forest-900/10 bg-paper p-5 shadow-card sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={statusTone as "green" | "amber" | "neutral" | "red"}>
                 {LISTING_STATUS_LABEL[listing.status] ?? listing.status}
@@ -214,7 +219,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
               <div className="mt-5 space-y-2.5">
                 {listing.status === "sold" ? (
                   <ButtonLink href="/orders" variant="outline" size="lg" className="w-full">
-                    查看面交订单
+                    查看交易订单
                   </ButtonLink>
                 ) : (
                   <ButtonLink href={`/sell/${listing.id}`} variant="primary" size="lg" className="w-full">
@@ -234,10 +239,11 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
             ) : (
               <>
                 <div className="mt-5 space-y-2.5">
-                  <ReserveButton
+                  <BalancePurchaseButton
                     listing={{
                       id: listing.id,
                       title: listing.title,
+                      priceCents: listing.priceCents,
                       meetupSpot: listing.meetupSpot,
                       status: listing.status,
                       sellerId: listing.sellerId,
@@ -247,7 +253,24 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
                         ? { id: user.id, verificationStatus: user.verificationStatus, status: user.status }
                         : null
                     }
+                    walletBalanceCents={walletBalanceCents}
                   />
+                  {listing.status === "active" ? (
+                    <ReserveButton
+                      listing={{
+                        id: listing.id,
+                        title: listing.title,
+                        meetupSpot: listing.meetupSpot,
+                        status: listing.status,
+                        sellerId: listing.sellerId,
+                      }}
+                      viewer={
+                        user
+                          ? { id: user.id, verificationStatus: user.verificationStatus, status: user.status }
+                          : null
+                      }
+                    />
+                  ) : null}
                   <div className="grid grid-cols-[1fr_auto] gap-2.5">
                     <ContactSellerButton listingId={listing.id} />
                     <FavoriteButton
@@ -266,7 +289,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
             )}
           </div>
 
-          <div className="mt-4 rounded-3xl border border-forest-900/10 bg-paper p-5 shadow-card">
+          <div className="order-5 rounded-3xl border border-forest-900/10 bg-paper p-5 shadow-card">
             <div className="flex items-start gap-3.5">
               <Avatar name={listing.sellerName} src={listing.sellerAvatar} size="lg" />
               <div className="min-w-0 flex-1">
@@ -309,7 +332,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
             {listing.sellerReviewCount > 0 ? (
               <div className="mt-3 flex items-center justify-center gap-2 text-xs text-ink-muted">
                 <Stars value={listing.sellerRating} />
-                <span>面交评价不错</span>
+                <span>交易评价不错</span>
               </div>
             ) : (
               <p className="mt-3 text-center text-xs text-ink-muted">这位同学还没有收到交易评价</p>

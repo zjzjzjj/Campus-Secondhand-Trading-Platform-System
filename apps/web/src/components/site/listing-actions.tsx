@@ -133,7 +133,7 @@ export function ReserveButton({
         open={open}
         onClose={() => setOpen(false)}
         title="申请面交"
-        description="先和卖家约定时间地点，卖家确认后才算预约成功。集市不收取任何在线款项。"
+        description="先和卖家约定时间地点，卖家确认后才算预约成功。本次面交预约不涉及在线扣款；也可以直接使用余额购买。"
       >
         <form onSubmit={submit} className="space-y-4">
           <div className="rounded-2xl bg-forest-50/80 px-4 py-3 text-sm">
@@ -186,7 +186,7 @@ export function ReserveButton({
           {error ? <p className="rounded-xl bg-coral-soft px-3.5 py-2.5 text-xs text-[#a13820]">{error}</p> : null}
           <div className="flex items-center gap-2 rounded-xl border border-forest-900/10 bg-cream px-3.5 py-2.5 text-xs text-ink-soft">
             <ShieldCheck className="h-4 w-4 shrink-0 text-forest-600" />
-            不涉及在线支付，见面验货后由卖家核验交接码完成交易。
+            本次为面交预约，不预先扣款，见面验货后由卖家核验交接码完成交易。
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>再想想</Button>

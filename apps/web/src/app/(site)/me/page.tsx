@@ -3,6 +3,7 @@ import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import {
   ArrowRight,
+  ArrowUpRight,
   BadgeCheck,
   Bell,
   CalendarCheck,
@@ -68,7 +69,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
     {
       label: "成功卖出",
       value: soldCount,
-      hint: "完成面交的闲置",
+      hint: "成交的闲置",
       icon: <CalendarCheck className="h-5 w-5" />,
       href: "/orders",
       tone: "bg-[#fff2d8] text-[#9b6a17]",
@@ -82,9 +83,9 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       tone: "bg-coral-soft text-[#b34930]",
     },
     {
-      label: "面交订单",
+      label: "交易订单",
       value: orders.length,
-      hint: pendingSelling > 0 ? `有 ${pendingSelling} 个申请待你确认` : "买与卖都在这里",
+      hint: pendingSelling > 0 ? `有 ${pendingSelling} 个申请待你确认` : "余额直购与面交都在这里",
       icon: <Sparkles className="h-5 w-5" />,
       href: "/orders",
       tone: "bg-sky-soft text-[#265364]",
@@ -130,14 +131,14 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           <section className="surface p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="font-display text-lg font-bold text-ink">最近面交</h2>
-                <p className="mt-0.5 text-xs text-ink-muted">买家与卖家的面交进度都在这里</p>
+                <h2 className="font-display text-lg font-bold text-ink">最近订单</h2>
+                <p className="mt-0.5 text-xs text-ink-muted">余额购买和面交预约的进度都在这里</p>
               </div>
               <Link href="/orders" className="text-xs font-medium text-forest-700 hover:text-forest-900">全部订单 →</Link>
             </div>
             {orders.length === 0 ? (
               <div className="mt-5 rounded-2xl border border-dashed border-forest-900/15 bg-cream/60 px-4 py-8 text-center">
-                <p className="text-sm text-ink-muted">还没有面交订单。去逛逛闲置，或者发布一件自己的物品吧。</p>
+                <p className="text-sm text-ink-muted">还没有交易订单。去逛逛闲置，或者发布一件自己的物品吧。</p>
                 <div className="mt-4 flex justify-center gap-2">
                   <ButtonLink href="/listings" variant="outline" size="sm">逛闲置</ButtonLink>
                   <ButtonLink href="/sell" variant="lime" size="sm">发布闲置</ButtonLink>
@@ -155,7 +156,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
                       <p className="mt-1 text-xs text-ink-muted">
                         {order.role === "buyer" ? `卖家 ${order.sellerName}` : `买家 ${order.buyerName}`}
                         <span className="mx-1.5">·</span>
-                        {new Date(order.meetupAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                        {new Date(order.paidAt ?? order.meetupAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                       </p>
                     </div>
                     <OrderStatusBadge status={order.status} label={order.role === "seller" && order.status === "pending_seller" ? "待你确认" : undefined} />
@@ -271,12 +272,12 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
                 <Wallet className="h-4 w-4 text-lime" /> 账户余额（演示）
               </div>
               <ButtonLink href="/me/wallet" variant="lime" size="sm" className="h-8 rounded-full px-3 text-xs">
-                充值 / 明细
+                充值 / 提现 <ArrowUpRight className="h-3.5 w-3.5" />
               </ButtonLink>
             </div>
             <p className="relative mt-3 font-display text-3xl font-extrabold tracking-tight">{yuan(wallet.balanceCents)}</p>
             <p className="relative mt-1.5 text-[11px] leading-5 text-paper/60">
-              用于后续站内交易展示，当前仅开放演示充值，不产生真实扣款。
+              可直接用于余额购买闲置，卖家余额同步到账；充值与提现仅作演示。
             </p>
           </div>
 
@@ -286,12 +287,12 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             </div>
             <p className="mt-2 text-xs leading-5 text-forest-900/75">
               {user.verificationStatus === "verified"
-                ? "你已完成校园认证，可以发布闲置、发起面交，并拥有认证标识。"
+                ? "你已完成校园认证，可以发布闲置、余额购买或发起面交，并拥有认证标识。"
                 : user.verificationStatus === "pending"
                   ? "认证资料已提交，管理员正在审核。通过后会通过站内通知告诉你。"
                   : user.verificationStatus === "rejected"
                     ? "上次认证未通过，请检查学号信息后重新提交。"
-                    : "完成认证后才能发布闲置和发起面交，只需填写学校与学号。"}
+                    : "完成认证后才能发布闲置、余额购买和发起面交，只需填写学校与学号。"}
             </p>
             <ButtonLink href="/me/verify" variant="primary" size="sm" className="mt-4">
               {user.verificationStatus === "verified" ? "查看认证信息" : "前往认证页面"}
@@ -309,7 +310,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
               <ButtonLink href="/messages" variant="soft" size="md" className="justify-start"><MessageCircle className="h-4 w-4" /> 我的消息</ButtonLink>
               <ButtonLink href={`/community/user/${user.id}`} variant="soft" size="md" className="justify-start"><NotebookPen className="h-4 w-4" /> 我的校园圈</ButtonLink>
               <ButtonLink href="/me/listings" variant="soft" size="md" className="justify-start"><PackageCheck className="h-4 w-4" /> 管理闲置</ButtonLink>
-              <ButtonLink href="/orders" variant="soft" size="md" className="justify-start"><CalendarCheck className="h-4 w-4" /> 面交订单</ButtonLink>
+              <ButtonLink href="/orders" variant="soft" size="md" className="justify-start"><CalendarCheck className="h-4 w-4" /> 交易订单</ButtonLink>
               <ButtonLink href="/me/wallet" variant="soft" size="md" className="justify-start"><Wallet className="h-4 w-4" /> 我的钱包</ButtonLink>
             </div>
           </div>
@@ -323,6 +324,7 @@ function OrderStatusBadge({ status, label }: { status: string; label?: string })
   const map: Record<string, { text: string; tone: "amber" | "green" | "neutral" | "red" }> = {
     pending_seller: { text: "待确认", tone: "amber" },
     confirmed: { text: "待面交", tone: "green" },
+    paid: { text: "待收货", tone: "green" },
     completed: { text: "已完成", tone: "neutral" },
     cancelled: { text: "已取消", tone: "red" },
     expired: { text: "已超时", tone: "red" },

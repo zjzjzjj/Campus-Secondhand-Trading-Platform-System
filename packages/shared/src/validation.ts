@@ -199,6 +199,19 @@ export const walletRechargeSchema = z.object({
     .refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6, "金额最多保留两位小数"),
 });
 
+export const walletWithdrawSchema = z.object({
+  amountYuan: z.coerce
+    .number({ invalid_type_error: "请输入有效提现金额" })
+    .min(1, "最低提现 1 元")
+    .max(5000, "单次最多提现 5000 元")
+    .refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6, "金额最多保留两位小数"),
+});
+
+export const purchaseOrderSchema = z.object({
+  listingId: z.string().trim().min(1, "缺少商品编号").max(36),
+  note: z.string().trim().max(200, "留言最多 200 个字").optional().default(""),
+});
+
 export const aiSearchAdvisorSchema = z.object({
   query: z.string().trim().min(2, "说说你想找什么吧").max(120, "描述最多 120 个字"),
 });

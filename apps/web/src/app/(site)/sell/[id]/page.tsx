@@ -35,7 +35,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
               : "这笔交易已经完成，商品会保留在成交记录中。你仍然可以发布新的闲置。"}
           </p>
           <div className="mt-6 flex justify-center gap-2">
-            <ButtonLink href="/orders" variant="primary">查看面交订单</ButtonLink>
+            <ButtonLink href="/orders" variant="primary">查看交易订单</ButtonLink>
             <ButtonLink href={`/listings/${listing.id}`} variant="outline">查看商品页</ButtonLink>
           </div>
         </div>

@@ -79,19 +79,23 @@
 
 消息发送成功后会由 Web 端调用实时服务 `/internal/emit` 推送到会话房间；Socket.IO 连接不可用时页面每 6 秒轮询一次接口。
 
-## 面交订单
+## 交易订单（面交预约与余额直购）
 
 | 方法 | 路径 | 权限 | 说明 | 请求体 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/orders` | 登录 | 当前用户作为买家或卖家的订单列表；查询前惰性回收超时订单 | — |
+| GET | `/api/orders` | 登录 | 当前用户作为买家或卖家的交易订单列表（含 `paymentMode`、`paidCents`、`paidAt`）；查询前惰性回收超时面交订单 | — |
 | POST | `/api/orders` | 已认证 | 申请面交；同一商品并发仅 1 个成功 | `{ listingId, meetupAt, meetupSpot, note? }` |
-| POST | `/api/orders/[id]/confirm` | 卖家 | 确认订单并生成交接码 | — |
+| POST | `/api/orders/purchase` | 已认证、未封禁 | 余额直购：事务内锁定商品行与买卖双方用户行，校验余额后扣减买家余额、增加卖家余额并写双方流水；商品立即置为已售出，订单进入 `paid`（待收货），同时创建/复用会话写入系统消息；同一用户 10 分钟最多 20 次 | `{ listingId, note? }`（`note` 选填，最多 200 字） |
+| POST | `/api/orders/[id]/confirm` | 卖家 | 确认面交订单并生成交接码 | — |
 | POST | `/api/orders/[id]/reject` | 卖家 | 拒绝待确认申请，订单取消、商品恢复在售 | — |
-| POST | `/api/orders/[id]/cancel` | 买卖双方 | 取消待确认或待面交订单 | `{ reason? }` |
-| POST | `/api/orders/[id]/complete` | 卖家 | 输入买家出示的交接码完成交易，商品置为已售 | `{ code }` |
-| POST | `/api/orders/[id]/review` | 买卖双方 | 完成后评价，每方一次 | `{ rating: 1-5, content? }` |
+| POST | `/api/orders/[id]/cancel` | 买卖双方 | 取消待确认或待面交订单（`paid` 待收货订单不可取消） | `{ reason? }` |
+| POST | `/api/orders/[id]/complete` | 卖家 | 输入买家出示的交接码完成面交，商品置为已售 | `{ code }` |
+| POST | `/api/orders/[id]/receive` | 买家 | 余额直购订单确认收货：仅 `paymentMode=balance` 且 `status=paid` 可调用，订单变为 `completed`，卖家信用分 +1 | — |
+| POST | `/api/orders/[id]/review` | 买卖双方 | 完成后评价，每方一次（面交与余额直购订单通用） | `{ rating: 1-5, content? }` |
 
-`meetupAt` 需晚于当前时间至少 10 分钟且在 14 天以内。订单 DTO 仅在 `status=confirmed` 且请求者为买家时包含 `handoverCode`；卖家接口始终不返回明文。`GET /api/orders` 返回的订单包含对方信息、商品摘要、时间线状态与交接码可见性控制结果。
+`meetupAt` 需晚于当前时间至少 10 分钟且在 14 天以内。订单状态为 `pending_seller / confirmed / paid / completed / cancelled / expired`。订单 DTO 仅在面交订单 `status=confirmed` 且请求者为买家时包含 `handoverCode`；余额直购订单任何阶段与卖家接口均不返回明文交接码。`priceCents` 对有实付金额的订单取 `paidCents`。余额直购接口错误码：余额不足返回 402 并提示差额，自己购买、已售出、已被预约、已有进行中订单或重复购买返回 409。
+
+`POST /api/orders/purchase` 成功返回 `{ id, status: "paid", priceCents, conversationId }`；`POST /api/orders/[id]/receive` 成功返回 `{ id, status: "completed" }`。支付成功后商品立即 `sold` 并从逛闲置检索中移除，双方通过站内会话协商线下交付，买家确认收货后交易完成并可互评。
 
 ## 举报与通知
 
@@ -135,20 +139,24 @@
 - 写描述/优化描述返回 `{ action, description }`；估价返回 `{ action, minPrice, maxPrice, suggestedPrice, reason }`，价格均为人民币整数元且 `suggestedPrice` 落在区间内。
 - `mode` 取 `listing`（闲置文案）或 `post`（校园圈笔记）；`imageUrls` 为 1–4 张站内图片（`/api/files/...` 或 `/demo/...`），服务端用 sharp 压缩到最长边 1024px 的 JPEG 后发送给视觉模型。
   - `listing` 返回 `{ mode, title, description, categoryId, categoryName, condition, conditionNote, visionSummary, ... }`；标题 4–60 字，描述 160–240 字，分类 id 必须是数据库启用中的叶子分类，成色为 `new / like_new / good / fair`；不写“无划痕”“无磨损”等仅凭图片无法确认的绝对保证。模型字段返回给调用方但不展示在页面上。
-  - `post` 返回 `{ mode, title, content, category, topic, tips, ... }`，正文按段落自动分段。
+  - `post` 返回 `{ mode, title, content, category, categoryLabel, topics, visionSummary, ... }`；标题 8–30 字，正文 220–380 字、2–4 段，分类为 `study / work / daily / social / market`，学习、图书馆自习、备考与课程攻略优先 `study`。模型字段仅供排查，前端不展示。
 
 `POST /api/ai/search-advisor` 返回 `{ summary, recommendations, categoryLinks: [{ name, slug, href }], suggestedQueries: [{ label, href }], items, moreHref }`；其中 `items` 为 8 条商品卡片数据（最多 4 个子类/关键词并行查询后合并去重）。示例：`{"query":"我是大三计算机专业的，准备考研"}`。
 
-## 账户余额（演示）
+- 服务端从根 `.env` 读取 `ZHIPU_API_KEY`、`ZHIPU_BASE_URL`（默认 `https://open.bigmodel.cn/api/paas/v4`）、`ZHIPU_MODEL`、`ZHIPU_VISION_MODEL` 与 `ZHIPU_VISION_FALLBACK_MODEL`；API Key 不会下发到浏览器。
+- 上游限流或 5xx 会自动退避重试：语言模型最多 5 次尝试（间隔 1.8 / 3.5 / 6 / 9 秒），视觉模型主模型最多 4 次（间隔 2.5 / 4 / 6 秒）；主视觉模型因容量、超时或网络失败不可用时，会尝试回退模型并在响应中返回实际 `visionModel` 与 `visionFallbackUsed`。鉴权或参数错误不重试。未配置 Key 返回 503，上游繁忙返回 429，文本结果解析失败会重试一次后返回 502。
+
+## 账户余额（余额直购与演示充提）
 
 | 方法 | 路径 | 权限 | 说明 | 请求体 |
 | --- | --- | --- | --- | --- |
-| POST | `/api/wallet/recharge` | 登录，未封禁 | 演示充值：事务内锁定用户行、累加 `users.balance_cents` 并写入 `balance_transactions` 流水；同一用户 10 分钟最多 20 次 | `{ amountYuan }`（1–5000 元，最多两位小数） |
+| GET | `/api/wallet` | 登录 | 返回当前用户可用余额与最近 30 条余额流水 | — |
+| POST | `/api/wallet/recharge` | 登录，未封禁 | 演示充值：事务内锁定用户行、累加 `users.balance_cents` 并写入 `recharge` 正数流水；同一用户 10 分钟最多 20 次 | `{ amountYuan }`（1–5000 元，最多两位小数） |
+| POST | `/api/wallet/withdraw` | 登录，未封禁 | 演示提现：事务内锁定用户行、校验可用余额后扣减并写入 `withdraw` 负数流水；同一用户 10 分钟最多 20 次 | `{ amountYuan }`（1–5000 元，最多两位小数） |
 
-返回 `{ balanceCents, transaction: { id, type, amountCents, balanceAfterCents, description, createdAt } }`。余额仅作展示与演示用途，不会对现有面交订单扣款，也不接入真实支付。
-  - `post` 返回 `{ mode, title, content, category, categoryLabel, topics, visionSummary, ... }`；标题 8–30 字，正文 220–380 字、2–4 段，分类为 `study / work / daily / social / market`，学习、图书馆自习、备考与课程攻略优先 `study`。模型字段仅供排查，前端不展示。
-- 服务端从根 `.env` 读取 `ZHIPU_API_KEY`、`ZHIPU_BASE_URL`（默认 `https://open.bigmodel.cn/api/paas/v4`）、`ZHIPU_MODEL`、`ZHIPU_VISION_MODEL` 与 `ZHIPU_VISION_FALLBACK_MODEL`；API Key 不会下发到浏览器。
-- 上游限流或 5xx 会自动退避重试：语言模型最多 5 次尝试（间隔 1.8 / 3.5 / 6 / 9 秒），视觉模型主模型最多 4 次（间隔 2.5 / 4 / 6 秒）；主视觉模型因容量、超时或网络失败不可用时，会尝试回退模型并在响应中返回实际 `visionModel` 与 `visionFallbackUsed`。鉴权或参数错误不重试。未配置 Key 返回 503，上游繁忙返回 429，文本结果解析失败会重试一次后返回 502。
+`GET /api/wallet` 返回 `{ balanceCents, transactions: [{ id, type, amountCents, balanceAfterCents, description, createdAt }] }`。充值与提现成功返回 `{ balanceCents, transaction }`，提现超过可用余额返回 422「可用余额不足，无法提现」。
+
+余额流水类型：`recharge`（演示充值，正数）、`gift`（平台赠送，正数）、`payment`（余额购买扣款，负数）、`refund`（退款）、`adjust`（调整）、`income`（售出闲置货款，正数）、`withdraw`（演示提现，负数）。余额直购产生的扣款、入账与流水均为真实落库；充值与提现仅作演示，不接入真实支付渠道或银行卡，不产生真实扣款或打款。支付后的待收货订单不支持取消或退款。
 
 ## 实时服务内部接口
 
