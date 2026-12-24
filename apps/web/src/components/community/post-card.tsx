@@ -67,13 +67,13 @@ export function PostCard({
   return (
     <article
       className={cn(
-        "group mb-3 break-inside-avoid overflow-hidden rounded-[1.35rem] border border-forest-900/[0.08] bg-paper shadow-[0_2px_14px_-8px_rgba(21,36,29,0.22)] transition duration-300 hover:-translate-y-0.5 hover:border-forest-700/20 hover:shadow-lift sm:mb-4",
+        "group mb-3 break-inside-avoid overflow-hidden rounded-[1.35rem] border border-forest-900/[0.08] bg-paper shadow-[0_2px_14px_-8px_rgba(21,36,29,0.22)] transition duration-300 hover:-translate-y-0.5 hover:border-forest-700/20 hover:shadow-lift hover:ring-1 hover:ring-forest-700/10 sm:mb-4",
         className,
       )}
     >
       <Link href={`/community/${post.id}`} className="block">
         <div
-          className="relative w-full overflow-hidden bg-forest-50"
+          className="media-shine relative w-full overflow-hidden bg-forest-50"
           style={{ aspectRatio: `${post.coverWidth} / ${post.coverHeight}` }}
         >
           {post.coverUrl ? (
@@ -90,6 +90,7 @@ export function PostCard({
             <div className="paper-grid grid h-full w-full place-items-center text-xs text-ink-muted">暂无图片</div>
           )}
 
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-forest-950/20 to-transparent opacity-0 transition duration-300 group-hover:opacity-100" aria-hidden />
           <span
             className={cn(
               "absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold shadow-sm backdrop-blur-sm",
@@ -150,7 +151,10 @@ export function PostCard({
               liked ? "text-coral" : "text-ink-muted hover:text-coral",
             )}
           >
-            <Heart className={cn("h-3.5 w-3.5", liked && "fill-current")} />
+            <Heart
+              className={cn("h-3.5 w-3.5", liked && "fill-current")}
+              style={liked ? { animation: "heart-pop 0.35s ease" } : undefined}
+            />
             <span className="tabular-nums">{likeCount}</span>
           </button>
         </div>

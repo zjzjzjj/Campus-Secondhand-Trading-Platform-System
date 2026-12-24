@@ -7,8 +7,8 @@ type Size = "sm" | "md" | "lg" | "icon";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-forest-800 text-paper hover:bg-forest-700 shadow-sm shadow-forest-900/15 border border-transparent",
-  lime: "bg-lime text-forest-950 hover:bg-lime-dark shadow-sm shadow-forest-900/10 border border-forest-900/10 font-semibold",
+    "bg-[linear-gradient(120deg,#1b3128_0%,#264134_52%,#315542_100%)] text-paper hover:brightness-110 shadow-sm shadow-forest-900/20 border border-transparent",
+  lime: "bg-[linear-gradient(120deg,#effad0_0%,#d8f28b_46%,#b4e7cb_100%)] text-forest-950 hover:brightness-105 shadow-sm shadow-forest-900/10 border border-forest-900/10 font-semibold",
   outline:
     "border border-forest-900/20 bg-paper/70 text-ink hover:border-forest-700 hover:bg-paper",
   ghost: "text-ink-soft hover:bg-forest-900/[0.06] hover:text-ink border border-transparent",
@@ -44,7 +44,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex select-none items-center justify-center whitespace-nowrap font-medium transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex btn-shine select-none items-center justify-center whitespace-nowrap font-medium transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
         variants[variant],
         sizes[size],
         className,
@@ -70,7 +70,7 @@ export function ButtonLink({
     <Link
       href={href}
       className={cn(
-        "inline-flex select-none items-center justify-center whitespace-nowrap font-medium transition active:scale-[0.98]",
+        "inline-flex btn-shine select-none items-center justify-center whitespace-nowrap font-medium transition active:scale-[0.98]",
         variants[variant],
         sizes[size],
         className,

@@ -63,7 +63,9 @@ export function CommunityToolbar({
               onClick={() => switchTab("discover")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition sm:px-4",
-                tab === "discover" ? "bg-forest-900 text-paper shadow-sm" : "text-ink-soft hover:bg-forest-50",
+                tab === "discover"
+                  ? "bg-[linear-gradient(120deg,#264134_0%,#1d352b_55%,#2e513f_100%)] text-paper shadow-[0_8px_18px_-12px_rgba(21,36,29,0.7)]"
+                  : "text-ink-soft hover:bg-forest-50",
               )}
             >
               <Compass className="h-3.5 w-3.5" />
@@ -74,7 +76,9 @@ export function CommunityToolbar({
               onClick={() => switchTab("following")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition sm:px-4",
-                tab === "following" ? "bg-forest-900 text-paper shadow-sm" : "text-ink-soft hover:bg-forest-50",
+                tab === "following"
+                  ? "bg-[linear-gradient(120deg,#264134_0%,#1d352b_55%,#2e513f_100%)] text-paper shadow-[0_8px_18px_-12px_rgba(21,36,29,0.7)]"
+                  : "text-ink-soft hover:bg-forest-50",
               )}
             >
               <UsersRound className="h-3.5 w-3.5" />

@@ -21,9 +21,9 @@ export function ListingCard({
     <article className={cn("group relative flex flex-col", className)}>
       <Link
         href={`/listings/${listing.id}`}
-        className="flex h-full flex-col overflow-hidden rounded-2xl border border-forest-900/10 bg-paper transition duration-300 hover:-translate-y-1 hover:border-forest-700/25 hover:shadow-lift"
+        className="flex h-full flex-col overflow-hidden rounded-2xl border border-forest-900/10 bg-paper transition duration-300 hover:-translate-y-1 hover:border-forest-700/25 hover:shadow-lift hover:ring-1 hover:ring-forest-700/10"
       >
-        <div className="relative aspect-[4/3] overflow-hidden bg-forest-50">
+        <div className="media-shine relative aspect-[4/3] overflow-hidden bg-forest-50">
           {listing.imageUrl ? (
             <img
               src={listing.imageUrl}
@@ -39,6 +39,7 @@ export function ListingCard({
               暂无图片
             </div>
           )}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-forest-950/25 to-transparent opacity-0 transition duration-300 group-hover:opacity-100" aria-hidden />
           <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
             <ConditionBadge condition={listing.condition} />
             {listing.status === "reserved" ? (
@@ -76,7 +77,7 @@ export function ListingCard({
 
           <div className="mt-3 flex items-end justify-between gap-2">
             <div className="flex flex-wrap items-baseline gap-1.5">
-              <span className="font-display text-xl font-extrabold tracking-tight text-forest-900">
+              <span className="font-display text-xl font-extrabold tracking-tight text-forest-900 transition duration-300 group-hover:text-forest-700">
                 {formatPrice(listing.priceCents)}
               </span>
               {listing.originalPriceCents && listing.originalPriceCents > listing.priceCents ? (

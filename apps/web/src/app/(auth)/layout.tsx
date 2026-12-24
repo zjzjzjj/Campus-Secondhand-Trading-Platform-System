@@ -6,11 +6,13 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     <div className="grid min-h-screen lg:grid-cols-[1.02fr_0.98fr]">
       <aside className="relative hidden overflow-hidden bg-forest-950 p-10 text-paper lg:flex lg:flex-col lg:justify-between xl:p-14">
         <div className="paper-grid absolute inset-0 opacity-[0.13]" />
+        <div className="hero-mesh pointer-events-none absolute inset-[-18%] opacity-70" aria-hidden />
         <div className="absolute -left-20 top-1/3 h-80 w-80 rounded-full bg-lime/15 blur-3xl" />
         <div className="absolute -right-16 bottom-0 h-72 w-72 rounded-full bg-[#78b79e]/20 blur-3xl" />
+        <div className="absolute right-1/4 top-10 h-40 w-40 rounded-full bg-[#ffb99f]/15 blur-3xl" />
 
         <Link href="/" className="relative flex w-fit items-center gap-2.5">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-lime text-forest-950">
+          <span className="relative grid h-11 w-11 place-items-center overflow-hidden rounded-2xl bg-[linear-gradient(135deg,#effad0_0%,#d8f28b_48%,#9fe4cb_100%)] text-forest-950 shadow-[0_14px_30px_-12px_rgba(216,242,139,0.75)] transition duration-300 hover:-rotate-3 hover:scale-105">
             <svg viewBox="0 0 32 32" className="h-7 w-7" fill="none" aria-hidden>
               <path d="M16 25V12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
               <path d="M16 14c0-5 3.6-8.5 8.5-8.5 0 5-3.2 8.5-8.5 8.5Z" fill="currentColor" />
@@ -31,7 +33,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             好物不闲置，
             <br />
             让它在校园里
-            <span className="text-lime">流转起来。</span>
+            <span className="text-gradient-prism">流转起来。</span>
           </h1>
           <p className="mt-5 max-w-md text-[15px] leading-7 text-forest-50/70">
             一张写完的课桌、一本划满重点的教材、一辆陪你上课的自行车，都值得下一位同学继续使用。
@@ -43,8 +45,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               { icon: <MessageCircleMore className="h-4 w-4" />, text: "站内聊天直接约面交，不用交换其他联系方式" },
               { icon: <ShieldCheck className="h-4 w-4" />, text: "交接码确认交易完成，不涉及任何在线转账" },
             ].map((item) => (
-              <div key={item.text} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm text-forest-50/85">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-lime/15 text-lime">{item.icon}</span>
+              <div key={item.text} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.055] px-4 py-3 text-sm text-forest-50/85 backdrop-blur-sm transition duration-300 hover:border-lime/25 hover:bg-white/[0.09]">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-lime/15 text-lime ring-1 ring-lime/15">{item.icon}</span>
                 {item.text}
               </div>
             ))}
@@ -54,7 +56,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <p className="relative text-xs text-forest-100/45">© 2026 青禾集市 · 课程与作品集演示项目</p>
       </aside>
 
-      <div className="relative flex flex-col bg-cream">
+      <div className="relative flex flex-col bg-cream/75 backdrop-blur-[2px]">
         <div className="flex items-center justify-between p-5 sm:p-7 lg:hidden">
           <Link href="/" className="flex items-center gap-2">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-forest-800 text-lime">

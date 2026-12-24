@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Bell, Heart, MessageCircle, PackageSearch, Plus, Search, ShieldCheck } from "lucide-react";
 import { getCurrentUser, getUnreadCounts } from "@/lib/auth";
 import { ButtonLink } from "@/components/ui/button";
+import { SiteNav } from "./site-nav";
 import { UserMenu } from "./user-menu";
 
 export async function SiteHeader() {
@@ -9,11 +10,13 @@ export async function SiteHeader() {
   const unread = user ? await getUnreadCounts(user.id) : { messages: 0, notifications: 0 };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-forest-900/10 bg-cream/85 backdrop-blur-xl">
+    <header className="site-header sticky top-0 z-50 border-b border-forest-900/10 bg-cream/80 shadow-[0_12px_34px_-28px_rgba(21,36,29,0.5)] backdrop-blur-xl">
       <div className="container-page flex h-16 items-center gap-3 lg:gap-5">
         <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label="青禾集市首页">
-          <span className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-2xl bg-forest-800 text-lime shadow-soft transition group-hover:-rotate-3">
-            <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" aria-hidden>
+          <span className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-2xl bg-forest-800 text-lime shadow-[0_10px_24px_-12px_rgba(216,242,139,0.7)] ring-1 ring-lime/25 transition duration-300 group-hover:-rotate-3 group-hover:scale-[1.04]">
+            <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_28%_18%,rgba(216,242,139,0.5),transparent_58%)]" aria-hidden />
+            <span className="pointer-events-none absolute -bottom-4 -right-3 h-8 w-8 rounded-full bg-[#8fe3d0]/35 blur-md" aria-hidden />
+            <svg viewBox="0 0 32 32" className="relative h-6 w-6" fill="none" aria-hidden>
               <path d="M16 25V12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
               <path d="M16 14c0-5 3.6-8.5 8.5-8.5 0 5-3.2 8.5-8.5 8.5Z" fill="currentColor" />
               <path d="M16 19c0-4-2.8-7-7-7 0 4.2 2.8 7 7 7Z" fill="currentColor" opacity=".72" />
@@ -29,32 +32,7 @@ export async function SiteHeader() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex">
-          <Link
-            href="/"
-            className="rounded-full px-3.5 py-2 text-sm font-medium text-ink-soft transition hover:bg-white/70 hover:text-forest-900"
-          >
-            首页
-          </Link>
-          <Link
-            href="/community"
-            className="rounded-full px-3.5 py-2 text-sm font-medium text-ink-soft transition hover:bg-white/70 hover:text-forest-900"
-          >
-            校园圈
-          </Link>
-          <Link
-            href="/listings"
-            className="rounded-full px-3.5 py-2 text-sm font-medium text-ink-soft transition hover:bg-white/70 hover:text-forest-900"
-          >
-            逛闲置
-          </Link>
-          <Link
-            href="/sell"
-            className="rounded-full px-3.5 py-2 text-sm font-medium text-ink-soft transition hover:bg-white/70 hover:text-forest-900"
-          >
-            发布闲置
-          </Link>
-        </nav>
+        <SiteNav />
 
         <form action="/listings" className="relative hidden min-w-0 flex-1 md:block">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
@@ -63,16 +41,16 @@ export async function SiteHeader() {
             name="q"
             placeholder="搜教材、耳机、自行车……"
             aria-label="搜索闲置"
-            className="h-10 w-full rounded-full border border-forest-900/10 bg-paper/80 pl-10 pr-4 text-sm text-ink outline-none transition placeholder:text-ink-muted/70 focus:border-forest-500 focus:bg-paper focus:ring-4 focus:ring-forest-500/10"
+            className="h-10 w-full rounded-full border border-forest-900/10 bg-paper/80 pl-10 pr-4 text-sm text-ink outline-none transition placeholder:text-ink-muted/70 hover:border-forest-700/20 focus:border-forest-500 focus:bg-paper focus:shadow-[0_0_0_5px_rgba(77,127,98,0.09)] focus:ring-4 focus:ring-forest-500/10"
           />
         </form>
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <Link
             href="/sell"
-            className="hidden items-center gap-1.5 rounded-full bg-forest-800 px-4 py-2 text-sm font-medium text-paper shadow-sm transition hover:bg-forest-700 sm:inline-flex"
+            className="btn-shine group hidden items-center gap-1.5 rounded-full bg-gradient-to-r from-forest-800 via-forest-700 to-forest-800 px-4 py-2 text-sm font-medium text-paper shadow-sm shadow-forest-900/20 ring-1 ring-white/10 transition hover:shadow-md hover:brightness-110 sm:inline-flex"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
             发布
           </Link>
 
@@ -138,6 +116,7 @@ export async function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="mt-20 border-t border-forest-900/10 bg-forest-950 text-forest-50">
+      <div className="pointer-events-none h-px bg-gradient-to-r from-transparent via-lime/40 to-transparent" aria-hidden />
       <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-2.5">

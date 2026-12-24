@@ -76,7 +76,9 @@ export function LoginForm({ next }: { next?: string }) {
   return (
     <div>
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-forest-600">Welcome back</p>
-      <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-ink">欢迎回到青禾集市</h1>
+      <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-ink">
+        欢迎回到<span className="text-gradient-ink">青禾集市</span>
+      </h1>
       <p className="mt-2 text-sm leading-6 text-ink-muted">登录后继续聊天、查看面交订单，或者发布新的闲置。</p>
 
       <form onSubmit={onSubmit} className="mt-7 space-y-4">

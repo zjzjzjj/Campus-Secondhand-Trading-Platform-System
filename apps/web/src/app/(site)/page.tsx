@@ -54,25 +54,30 @@ export default async function HomePage() {
   return (
     <div className="pb-6">
       <section className="container-page pt-5 sm:pt-8">
-        <div className="relative overflow-hidden rounded-[2rem] bg-forest-900 text-paper shadow-lift">
-          <div className="paper-grid absolute inset-0 opacity-[0.16]" />
-          <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-lime/20 blur-3xl" />
-          <div className="absolute bottom-0 left-1/3 h-52 w-52 rounded-full bg-[#7ab8a0]/20 blur-3xl" />
+        <div className="relative overflow-hidden rounded-[2rem] bg-forest-900 text-paper shadow-[0_32px_78px_-36px_rgba(16,32,25,0.78)] ring-1 ring-white/10">
+          <div className="hero-mesh pointer-events-none absolute inset-[-20%]" aria-hidden />
+          <div className="paper-grid absolute inset-0 opacity-[0.14]" aria-hidden />
+          <div className="hero-float-slow pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-lime/25 blur-3xl" aria-hidden />
+          <div className="hero-float-slower pointer-events-none absolute bottom-0 left-1/3 h-52 w-52 rounded-full bg-[#8fe3d0]/25 blur-3xl" aria-hidden />
+          <div className="hero-float pointer-events-none absolute bottom-16 right-1/4 h-32 w-32 rounded-full bg-[#ffb99f]/15 blur-2xl" aria-hidden />
+          <span className="hero-spark pointer-events-none absolute right-[6%] top-9 hidden h-1.5 w-1.5 rounded-full bg-lime shadow-[0_0_12px_2px_rgba(216,242,139,0.7)] lg:block" aria-hidden />
+          <span className="hero-spark pointer-events-none absolute left-[56%] top-16 hidden h-1 w-1 rounded-full bg-[#8fe3d0] shadow-[0_0_10px_2px_rgba(143,227,208,0.7)] [animation-delay:1.2s] lg:block" aria-hidden />
+          <span className="hero-spark pointer-events-none absolute bottom-24 right-[38%] hidden h-1 w-1 rounded-full bg-[#ffb99f] shadow-[0_0_10px_2px_rgba(255,185,159,0.7)] [animation-delay:2.1s] lg:block" aria-hidden />
 
-          <div className="relative grid gap-10 p-7 sm:p-10 lg:grid-cols-[1.08fr_0.92fr] lg:gap-6 lg:p-14">
+          <div className="relative grid gap-10 p-7 sm:p-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-6 lg:p-14">
             <div className="flex flex-col justify-center">
-              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-[11px] font-medium tracking-wide text-lime backdrop-blur">
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-lime/25 bg-[linear-gradient(110deg,rgba(255,255,255,0.12),rgba(216,242,139,0.14),rgba(255,255,255,0.06))] px-3 py-1.5 text-[11px] font-medium tracking-wide text-lime shadow-[0_0_28px_-10px_rgba(216,242,139,0.65)] backdrop-blur">
                 <Sparkles className="h-3.5 w-3.5" />
                 青禾大学 · 校园闲置循环计划
               </div>
-              <h1 className="mt-5 font-display text-[2.6rem] font-extrabold leading-[1.12] tracking-tight sm:text-6xl lg:text-[4.1rem]">
+              <h1 className="mt-5 font-display text-[2.6rem] font-extrabold leading-[1.12] tracking-tight sm:text-5xl md:text-6xl lg:text-[3rem] xl:text-[3.8rem]">
                 让闲置，
                 <br />
                 在校园里
-                <span className="relative ml-1 inline-block text-lime">
-                  继续发光
+                <span className="relative ml-1 inline-block">
+                  <span className="text-gradient-prism">继续发光</span>
                   <svg
-                    className="absolute -bottom-2 left-0 h-3 w-full text-lime/70"
+                    className="absolute -bottom-2 left-0 h-3 w-full text-lime/70 drop-shadow-[0_0_8px_rgba(216,242,139,0.45)]"
                     viewBox="0 0 220 12"
                     preserveAspectRatio="none"
                     aria-hidden
@@ -86,7 +91,7 @@ export default async function HomePage() {
                 毕业出清、换季断舍离、淘一本写满笔记的旧书。和同校同学面对面验货，少一点浪费，多一点真实的校园连接。
               </p>
 
-              <form action="/listings" className="mt-7 flex max-w-xl items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.08] p-1.5 backdrop-blur-md">
+              <form action="/listings" className="mt-7 flex max-w-xl items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.08] p-1.5 backdrop-blur-md transition duration-300 focus-within:border-lime/40 focus-within:bg-white/[0.11] focus-within:shadow-[0_0_0_5px_rgba(216,242,139,0.08)]">
                 <Search className="ml-3 h-[18px] w-[18px] shrink-0 text-forest-100/60" />
                 <input
                   name="q"
@@ -97,7 +102,7 @@ export default async function HomePage() {
                 />
                 <button
                   type="submit"
-                  className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-lime px-5 text-sm font-bold text-forest-950 transition hover:bg-lime-dark active:scale-[0.98]"
+                  className="btn-shine inline-flex h-11 items-center gap-1.5 rounded-xl bg-[linear-gradient(120deg,#d8f28b_0%,#effad0_45%,#a9e6c9_100%)] px-5 text-sm font-bold text-forest-950 shadow-[0_10px_24px_-12px_rgba(216,242,139,0.85)] transition duration-300 hover:brightness-105 active:scale-[0.98]"
                 >
                   去逛逛
                   <ArrowRight className="h-4 w-4" />
@@ -115,7 +120,7 @@ export default async function HomePage() {
                   <Link
                     key={tag.label}
                     href={tag.href}
-                    className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 transition hover:border-lime/50 hover:text-lime"
+                    className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 transition duration-300 hover:border-lime/50 hover:bg-white/[0.1] hover:text-lime hover:shadow-[0_0_18px_-8px_rgba(216,242,139,0.6)]"
                   >
                     {tag.label}
                   </Link>
@@ -141,20 +146,23 @@ export default async function HomePage() {
             </div>
 
             <div className="relative hidden min-h-[430px] lg:block" aria-hidden>
-              <div className="absolute right-2 top-1 h-72 w-60 rotate-[4deg] rounded-[1.75rem] border border-white/15 bg-paper p-3 shadow-lift">
+              <div className="pointer-events-none absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[conic-gradient(from_140deg,rgba(216,242,139,0.4),rgba(143,227,208,0.3),rgba(255,185,159,0.28),rgba(199,182,255,0.3),rgba(216,242,139,0.4))] opacity-55 blur-3xl" />
+              <div className="hero-float group absolute right-0 top-0 flex h-[17rem] w-56 rotate-[4deg] flex-col rounded-[1.75rem] border border-white/25 bg-paper p-3 shadow-lift ring-1 ring-white/40">
                 {heroItems[0] ? (
                   <>
-                    <img
-                      src={heroItems[0].imageUrl ?? ""}
-                      alt=""
-                      className="aspect-[4/5] w-full rounded-2xl bg-forest-50 object-cover"
-                    />
-                    <div className="flex items-center justify-between px-1 pb-1 pt-3 text-ink">
+                    <div className="media-shine relative min-h-0 flex-1 overflow-hidden rounded-2xl">
+                      <img
+                        src={heroItems[0].imageUrl ?? ""}
+                        alt=""
+                        className="h-full w-full rounded-2xl bg-forest-50 object-cover"
+                      />
+                    </div>
+                    <div className="flex shrink-0 items-center justify-between gap-2 px-1 pb-0.5 pt-3 text-ink">
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold">{heroItems[0].title}</p>
                         <p className="mt-0.5 text-[10px] text-ink-muted">{heroItems[0].categoryName}</p>
                       </div>
-                      <span className="font-display text-base font-extrabold text-forest-900">
+                      <span className="shrink-0 font-display text-base font-extrabold text-forest-900">
                         {formatPrice(heroItems[0].priceCents)}
                       </span>
                     </div>
@@ -162,7 +170,7 @@ export default async function HomePage() {
                 ) : null}
               </div>
 
-              <div className="absolute left-4 top-10 h-56 w-44 -rotate-[7deg] rounded-[1.5rem] border border-white/15 bg-paper p-3 shadow-lift">
+              <div className="hero-float-slow absolute left-2 top-12 h-56 w-44 -rotate-[7deg] rounded-[1.5rem] border border-white/25 bg-paper p-3 shadow-lift ring-1 ring-white/40">
                 {heroItems[1] ? (
                   <>
                     <img
@@ -180,7 +188,7 @@ export default async function HomePage() {
                 ) : null}
               </div>
 
-              <div className="absolute bottom-1 right-24 h-44 w-48 -rotate-[2deg] rounded-2xl border border-forest-900/10 bg-lime p-3 text-forest-950 shadow-lift">
+              <div className="hero-float-slower absolute bottom-0 right-8 h-40 w-48 -rotate-[2deg] rounded-2xl border border-forest-900/10 bg-[linear-gradient(135deg,#effad0_0%,#d8f28b_46%,#b2e7cb_100%)] p-3 text-forest-950 shadow-[0_22px_46px_-22px_rgba(216,242,139,0.55)] ring-1 ring-white/50">
                 {heroItems[2] ? (
                   <div className="flex h-full items-center gap-3">
                     <img
@@ -197,7 +205,7 @@ export default async function HomePage() {
                 ) : null}
               </div>
 
-              <div className="absolute left-1 top-2 flex -rotate-6 items-center gap-2 rounded-2xl bg-paper px-3 py-2 text-xs font-semibold text-ink shadow-lift">
+              <div className="hero-float absolute left-1 top-2 flex -rotate-6 items-center gap-2 rounded-2xl bg-paper px-3 py-2 text-xs font-semibold text-ink shadow-lift ring-1 ring-white/50">
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-forest-800 text-lime">
                   <ShieldCheck className="h-3.5 w-3.5" />
                 </span>
@@ -207,7 +215,7 @@ export default async function HomePage() {
           </div>
 
           {notices.length > 0 ? (
-            <div className="relative flex items-center gap-3 border-t border-white/10 bg-forest-950/45 px-6 py-3 text-xs sm:px-10 lg:px-14">
+            <div className="relative flex items-center gap-3 border-t border-white/10 bg-gradient-to-r from-forest-950/60 via-forest-950/40 to-forest-950/55 px-6 py-3 text-xs sm:px-10 lg:px-14">
               <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-lime/15 px-2.5 py-1 font-semibold text-lime">
                 <BellRing className="h-3.5 w-3.5" />
                 集市公告
@@ -241,16 +249,20 @@ export default async function HomePage() {
             <Link
               key={category.id}
               href={`/listings?category=${category.slug}`}
-              className="group flex flex-col items-center rounded-2xl border border-forest-900/10 bg-paper/80 px-3 py-4 text-center transition hover:-translate-y-0.5 hover:border-forest-700/25 hover:bg-paper hover:shadow-soft sm:py-5"
+              className="group relative flex flex-col items-center overflow-hidden rounded-2xl border border-forest-900/10 bg-paper/80 px-3 py-4 text-center transition duration-300 hover:-translate-y-1 hover:border-forest-700/25 hover:bg-paper hover:shadow-[0_18px_38px_-24px_rgba(21,36,29,0.45)] sm:py-5"
             >
               <span
-                className="grid h-12 w-12 place-items-center rounded-2xl text-forest-900 transition group-hover:scale-105"
+                className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-forest-400/70 to-transparent opacity-0 transition duration-300 group-hover:opacity-100"
+                aria-hidden
+              />
+              <span
+                className="grid h-12 w-12 place-items-center rounded-2xl text-forest-900 shadow-sm transition duration-300 group-hover:-rotate-3 group-hover:scale-110 group-hover:shadow-[0_10px_20px_-12px_rgba(21,36,29,0.5)]"
                 style={{ backgroundColor: category.color }}
               >
                 <CategoryIcon name={category.icon} className="h-5 w-5" />
               </span>
-              <span className="mt-3 text-sm font-semibold text-ink">{category.name}</span>
-              <span className="mt-1 hidden text-[11px] text-ink-muted sm:block">去逛逛 →</span>
+              <span className="mt-3 text-sm font-semibold text-ink transition group-hover:text-forest-900">{category.name}</span>
+              <span className="mt-1 hidden text-[11px] text-ink-muted transition duration-300 group-hover:text-forest-700 sm:block">去逛逛 →</span>
             </Link>
           ))}
         </div>
@@ -263,6 +275,12 @@ export default async function HomePage() {
               <TrendingUp className="h-3.5 w-3.5" /> Editors&apos; picks
             </div>
             <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-[1.75rem]">本周精选</h2>
+            <div className="mt-2">
+              <span className="section-chip">
+                <span className="h-1.5 w-1.5 rounded-full bg-lime-dark shadow-[0_0_8px_rgba(196,227,107,0.9)]" aria-hidden />
+                每周更新
+              </span>
+            </div>
           </div>
           <Link href="/listings" className="inline-flex items-center gap-1 text-sm font-medium text-forest-700 hover:text-forest-900">
             查看全部 <ArrowUpRight className="h-4 w-4" />
@@ -282,7 +300,16 @@ export default async function HomePage() {
               <Compass className="h-3.5 w-3.5" /> Campus circle
             </div>
             <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-[1.75rem]">校园圈新鲜事</h2>
-            <p className="mt-1.5 text-sm text-ink-muted">学习经验、实习日常、食堂探店和正在出清的好物，都在同学们的分享里。</p>
+            <div className="mt-2">
+              <span className="section-chip">
+                <span className="relative flex h-1.5 w-1.5" aria-hidden>
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-coral/60" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-coral" />
+                </span>
+                同学正在分享
+              </span>
+            </div>
+            <p className="mt-2.5 text-sm text-ink-muted">学习经验、实习日常、食堂探店和正在出清的好物，都在同学们的分享里。</p>
           </div>
           <Link href="/community" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-forest-700 hover:text-forest-900">
             去刷校园圈 <ArrowUpRight className="h-4 w-4" />
@@ -302,8 +329,11 @@ export default async function HomePage() {
       <section className="container-page mt-14">
         <div className="overflow-hidden rounded-[2rem] border border-forest-900/10 bg-paper shadow-card">
           <div className="grid gap-0 lg:grid-cols-[0.92fr_1.08fr]">
-            <div className="relative overflow-hidden bg-lime px-7 py-9 text-forest-950 sm:px-10 sm:py-12">
+            <div className="relative overflow-hidden bg-[linear-gradient(135deg,#effad0_0%,#d8f28b_48%,#b8e8cb_100%)] px-7 py-9 text-forest-950 sm:px-10 sm:py-12">
               <div className="paper-grid absolute inset-0 opacity-40" />
+              <div className="hero-float-slow pointer-events-none absolute -right-14 -top-16 h-48 w-48 rounded-full bg-white/45 blur-3xl" aria-hidden />
+              <div className="hero-float-slower pointer-events-none absolute -bottom-20 left-1/3 h-44 w-44 rounded-full bg-[#8fe3d0]/45 blur-3xl" aria-hidden />
+              <div className="hero-float pointer-events-none absolute right-1/4 top-1/2 h-24 w-24 rounded-full bg-[#ffb99f]/35 blur-2xl" aria-hidden />
               <div className="relative">
                 <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">How it works</p>
                 <h2 className="mt-2 font-display text-3xl font-extrabold leading-tight">
@@ -341,8 +371,8 @@ export default async function HomePage() {
                   desc: "见面验货后，买家出示 6 位交接码，卖家核验即完成交易，双方可以互相评价。",
                 },
               ].map((item) => (
-                <div key={item.step} className="flex gap-4 py-6 first:pt-8 last:pb-8 sm:py-7">
-                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-forest-50 text-forest-800">
+                <div key={item.step} className="group flex gap-4 py-6 first:pt-8 last:pb-8 sm:py-7">
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-forest-50 text-forest-800 transition duration-300 group-hover:scale-105 group-hover:bg-gradient-to-br group-hover:from-forest-50 group-hover:to-lime-soft group-hover:shadow-soft">
                     {item.icon}
                   </div>
                   <div>
@@ -377,9 +407,10 @@ export default async function HomePage() {
       </section>
 
       <section className="container-page mt-14">
-        <div className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-forest-900/10 bg-forest-50/80 px-6 py-6 sm:flex-row sm:items-center sm:px-8">
-          <div className="flex items-start gap-4">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-forest-800 text-lime">
+        <div className="relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-3xl border border-forest-900/10 bg-[linear-gradient(120deg,rgba(241,246,242,0.95),rgba(255,253,248,0.92)_48%,rgba(239,250,208,0.72))] px-6 py-6 shadow-card sm:flex-row sm:items-center sm:px-8">
+          <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-[#8fe3d0]/25 blur-3xl" aria-hidden />
+          <div className="relative flex items-start gap-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(135deg,#264134_0%,#3a664e_55%,#4d7f62_100%)] text-lime shadow-[0_12px_24px_-14px_rgba(21,36,29,0.6)]">
               <ShieldCheck className="h-5 w-5" />
             </span>
             <div>

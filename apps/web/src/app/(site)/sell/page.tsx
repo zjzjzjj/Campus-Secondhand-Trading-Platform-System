@@ -84,7 +84,9 @@ export default async function SellPage() {
       <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-forest-600">List something</p>
-          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-ink">发布一件闲置</h1>
+          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-ink">
+            <span className="text-gradient-ink">发布一件闲置</span>
+          </h1>
           <p className="mt-2 text-sm text-ink-muted">把物品信息写清楚，通常比只写“出闲置”更快成交。</p>
         </div>
         <div className="flex items-center gap-2 rounded-full border border-forest-900/10 bg-paper px-3.5 py-2 text-xs text-ink-soft">

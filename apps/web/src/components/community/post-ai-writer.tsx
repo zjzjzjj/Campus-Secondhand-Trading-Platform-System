@@ -97,14 +97,17 @@ export function PostAiWriter({
   }
 
   return (
-    <section className="relative overflow-hidden rounded-[1.75rem] border border-forest-900/10 bg-forest-950 p-5 text-paper shadow-card sm:p-6">
-      <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-lime/20 blur-3xl" aria-hidden />
-      <div className="pointer-events-none absolute -bottom-24 left-1/3 h-52 w-52 rounded-full bg-[#7ab8a0]/15 blur-3xl" aria-hidden />
+    <section className="relative overflow-hidden rounded-[1.75rem] border border-forest-900/10 bg-forest-950 p-5 text-paper shadow-[0_28px_64px_-34px_rgba(16,32,25,0.75)] sm:p-6">
+      <div className="hero-mesh pointer-events-none absolute inset-[-22%] opacity-45" aria-hidden />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-lime/75 to-transparent" aria-hidden />
+      <div className="hero-float-slow pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-lime/25 blur-3xl" aria-hidden />
+      <div className="hero-float-slower pointer-events-none absolute -bottom-24 left-1/3 h-52 w-52 rounded-full bg-[#8fe3d0]/25 blur-3xl" aria-hidden />
+      <div className="hero-float pointer-events-none absolute right-1/3 top-1/2 h-28 w-28 rounded-full bg-[#ffb99f]/15 blur-2xl" aria-hidden />
 
       <div className="relative">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-lime text-forest-950 shadow-sm">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(135deg,#effad0_0%,#d8f28b_48%,#9fe4cb_100%)] text-forest-950 shadow-[0_10px_24px_-12px_rgba(216,242,139,0.75)] ring-1 ring-white/30">
               <Sparkles className="h-5 w-5" />
             </span>
             <div>
@@ -143,7 +146,7 @@ export function PostAiWriter({
             type="button"
             onClick={() => void generate()}
             disabled={loading || images.length === 0}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-lime px-4 text-xs font-semibold text-forest-950 transition hover:bg-lime/90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-shine inline-flex h-10 items-center gap-2 rounded-xl bg-[linear-gradient(120deg,#effad0_0%,#d8f28b_48%,#a9e6c9_100%)] px-4 text-xs font-semibold text-forest-950 shadow-[0_10px_24px_-12px_rgba(216,242,139,0.85)] transition duration-300 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ScanSearch className="h-3.5 w-3.5" />}
             {loading ? "正在看图写笔记…" : "识图生成优质笔记"}
@@ -157,6 +160,12 @@ export function PostAiWriter({
           </p>
         </div>
 
+        {loading ? (
+          <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+            <div className="ai-progress-bar h-full w-2/5 rounded-full" />
+          </div>
+        ) : null}
+
         {error ? (
           <p role="alert" className="mt-3 rounded-xl border border-coral/30 bg-coral/15 px-3.5 py-2.5 text-xs leading-5 text-[#ffd9cf]">
             {error}
@@ -164,7 +173,7 @@ export function PostAiWriter({
         ) : null}
 
         {result ? (
-          <div className="mt-4 rounded-2xl border border-forest-900/10 bg-[#fffdf8] p-4 text-ink" aria-live="polite">
+          <div className="mt-4 animate-fade-up rounded-2xl border border-forest-900/10 bg-[#fffdf8] p-4 text-ink shadow-[0_14px_36px_-24px_rgba(16,32,25,0.55)]" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] font-medium text-ink-muted">
                 {result.visionFallbackUsed ? "AI 生成结果（已自动匹配可用视觉模型）" : "AI 生成结果"}

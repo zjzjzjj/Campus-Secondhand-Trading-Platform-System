@@ -124,7 +124,16 @@ stateDiagram-v2
   - 笔记与评论举报进入统一 `reports` 表（`target_type` 扩展 `post`、`comment`），管理员举报页可查看内容摘要并执行隐藏并结案、封禁作者或驳回；被隐藏内容立即从公开流与详情中消失。
 - **演示素材**：校园圈 16 张场景图片位于 `apps/web/public/demo/community`，压缩为 WebP 并记录在 `apps/web/public/demo/real/CREDITS.md` 的校园圈章节；17 条种子笔记覆盖学习、工作、日常、交友与闲置分类，含 27 条评论、点赞收藏与关注关系。
 
-## 9. AI 发布助手与识图写作
+## 9. 视觉与动效系统
+
+- **背景氛围**：根布局渲染 `AmbientBackground`，以四个低饱和径向渐变光斑（青柠、薄荷、蜜桃、淡紫）做缓慢位移动画，固定铺在内容下方；`body` 设置 `isolation: isolate` 保证负层级背景不遮挡交互。
+- **设计令牌与动效**：`globals.css` 定义 `prism-pan`（渐变流动）、`aurora-breathe`（Hero 极光呼吸）、`hero-float`（悬浮卡片）、`twinkle-soft`（星点闪烁）、`loading-slide`（AI 生成进度条）与 `heart-pop`（点赞心跳）等关键帧，并提供 `.btn-shine` 扫光按钮、`.media-shine` 图片扫光、`.text-gradient-prism` / `.text-gradient-ink` 动态渐变文字和 `.section-chip` 胶囊标签。`prefers-reduced-motion: reduce` 下所有动画与过渡时长降至 0.01ms。
+- **导航与交互**：`SiteHeader` 顶边加入流动渐变线，桌面导航由客户端 `SiteNav` 根据 `usePathname()` 高亮当前栏目；移动端 `MobileNav` 增加顶部渐变线、渐变发布按钮与当前栏目指示点。
+- **首页与卡片**：首页 Hero 使用 `hero-mesh` 多层极光、动态渐变标题、玻璃搜索框、悬浮商品卡片与右侧 conic 光晕；分类卡、闲置卡与校园圈笔记卡在悬停时上浮并触发图片扫光、边框高亮与阴影加深；校园圈笔记点赞增加心跳动画。
+- **AI 面板**：闲置发布 `AiListingAssistant` 与校园圈 `PostAiWriter` 增加极光内衬、顶边高光、渐变 CTA 与生成中的流动进度条，结果卡片以 `fade-up` 浮现。
+- **无障碍与降级**：所有动效均为装饰性，不改变 DOM 顺序与信息层级；渐变文字保留完整文本内容，导航当前页带 `aria-current="page"`，装饰元素统一 `aria-hidden`。
+
+## 10. AI 发布助手与识图写作
 
 - **统一调用层**：`apps/web/src/lib/zhipu.ts` 封装智谱 Chat Completions 接口，请求体固定携带 `thinking: { type: "disabled" }` 以降低延迟；`callZhipuModel` 对 429 / 5xx / 1305 与超时进行指数式退避重试（默认 5 次，间隔 1.8 / 3.5 / 6 / 9 秒），并把鉴权、限流、超时、网络、响应格式错误转换为 `AppError`；`extractZhipuJson` 兼容模型输出被代码块包裹的情况。
 - **双模型分工**：语言模型默认 `glm-4.7-flash`，用于 `/api/ai/listing-assistant` 的写描述、优化描述与估价，以及识图写作第二阶段的文案创作；视觉模型默认 `glm-4.6v-flash`，在 `callVisionWithFallback` 中先以主模型尝试最多 4 次（间隔 2.5 / 4 / 6 秒），容量、超时或网络失败时回退到 `ZHIPU_VISION_FALLBACK_MODEL`（默认 `glm-4.6v`，最多 2 次），响应返回实际 `visionModel` 与 `visionFallbackUsed`。模型均通过环境变量可配置，便于在免费额度或限流波动时调整。
@@ -134,7 +143,7 @@ stateDiagram-v2
 - **前端交互**：`AiListingAssistant` 在闲置发布页新增“图片识图写作”区块，`PostAiWriter` 在校园圈发布页位于图片卡片与正文卡片之间；按钮在无图时禁用并提示。生成成功后，如果标题与正文/描述均为空则自动回填标题、描述、分类与成色（社区还会清空非闲置分类的关联商品），已有内容时展示结果卡片与“采用生成内容 / 重新生成”，不覆盖用户输入。结果卡展示实际视觉与文案模型、分类/成色标签与话题标签，错误通过 `role="alert"` 展示。
 - **相关环境变量**：`ZHIPU_API_KEY`、`ZHIPU_BASE_URL`、`ZHIPU_MODEL`、`ZHIPU_VISION_MODEL`、`ZHIPU_VISION_FALLBACK_MODEL`。密钥仅保存在本地 `.env` 或部署环境变量中，示例见 `.env.example` 与 `docker-compose.yml`。
 
-## 10. 存储与环境变量
+## 11. 存储与环境变量
 
 | 变量 | 说明 |
 | --- | --- |
@@ -151,7 +160,7 @@ stateDiagram-v2
 
 Web 与 Realtime 启动时通过 `loadRootEnv()` 从 `process.cwd()` 向上查找仓库根目录并加载根 `.env`，容器环境直接使用注入的环境变量。
 
-## 11. 与原计划的实现差异
+## 12. 与原计划的实现差异
 
 为在有限时间内交付可运行、可测试的完整闭环，部分实现相对计划做了等价或更轻量的调整：
 

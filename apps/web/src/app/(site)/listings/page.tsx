@@ -91,7 +91,9 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
       <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink">
-            {currentCategory ? currentCategory.name : params.q ? `“${params.q}” 的搜索结果` : "逛闲置"}
+            <span className="text-gradient-ink">
+              {currentCategory ? currentCategory.name : params.q ? `“${params.q}” 的搜索结果` : "逛闲置"}
+            </span>
           </h1>
           <p className="mt-1.5 text-sm text-ink-muted">
             {params.q ? "没有找到想要的？换个关键词，或者少选几个筛选条件。" : "每一件闲置，都在等下一段校园故事。"}
