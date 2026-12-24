@@ -279,7 +279,11 @@ export function ListingForm({
           price={price}
           originalPrice={originalPrice}
           campusArea={campusArea}
+          images={images}
+          onApplyTitle={setTitle}
           onApplyDescription={setDescription}
+          onApplyCategoryId={setCategoryId}
+          onApplyCondition={setCondition}
           onApplyPrice={setPrice}
         />
 

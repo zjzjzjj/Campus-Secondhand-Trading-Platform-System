@@ -15,7 +15,13 @@
 
 另有静态检查与构建验证：`pnpm lint`、`pnpm typecheck`、`pnpm build`，以及关闭数据库连接（指向无效端口）验证 Next.js 生产构建不依赖构建期数据库查询。
 
-AI 发布助手依赖外部智谱 API，未纳入 CI 自动化断言；本地已通过接口脚本与 Playwright 实测 `estimate`、`generate`、`optimize` 三个动作以及“采用建议价 / 采用描述”交互，截图见 `.data/screenshots/sell-ai-*.png`。因模型存在偶发限流，测试时需容忍自动重试或稍后重试。
+AI 发布助手与识图写作依赖外部智谱 API，未纳入 CI 自动化断言；本地已通过接口脚本与 Playwright 实测。原有文字助手实测 `estimate`、`generate`、`optimize` 三个动作以及“采用建议价 / 采用描述”交互，截图见 `.data/screenshots/sell-ai-*.png`。新增识图写作的验证如下：
+
+- `listing` 模式（`/demo/real/ipad-air-5.webp`）：接口返回 200，约 15.0 秒，标题“银色iPad配原装笔，自用一年带壳出”，分类数码电子（id 1）、成色 `like_new`，`visionModel: "glm-4.6v-flash"`、`visionFallbackUsed: false`、`textModel: "glm-4.7-flash"`。
+- `post` 模式（`/demo/community/library-window.webp`，补充期末周图书馆自习攻略）：接口返回 200，约 27.1 秒，标题“期末周图书馆三层靠窗座位实测”，分类 `study`，3 段正文约 270 字，含窗边紫花树、木质书桌与粉色水杯等画面细节。
+- 闲置发布页浏览器实测：通过页面文件选择上传 `math-books.webp`（服务端保存为 `/api/files/...`）后点击“识图生成文案”，约 34.1 秒自动回填标题、描述、分类“教材书籍”（id 2）与成色“轻微使用”，并在结果卡展示视觉与文案模型；截图 `.data/screenshots/sell-vision-generated.png`。
+- 校园圈发布页浏览器实测：上传 `library-window.webp` 并填写分享主题后点击“识图生成优质笔记”，约 50.1 秒（含高峰 429 自动退避重试）自动回填标题、分类“学习”与正文 271 字，无 console/page error、横向溢出为 0；截图 `.data/screenshots/community-ai-generated.png`。
+- 手机视口（390×844）检查闲置与笔记发布页的 AI 识图卡片排版，横向溢出均为 0、无控制台错误。因免费 Flash 模型存在高峰瞬时 429 与响应波动，测试时需容忍自动重试或稍后重试；未配置 `ZHIPU_API_KEY` 时返回 503 并在页面提示但不影响其余发布流程。
 
 ## 2. 本地最终验证结果
 
@@ -25,7 +31,7 @@ AI 发布助手依赖外部智谱 API，未纳入 CI 自动化断言；本地已
 | --- | --- | --- |
 | ESLint | `pnpm lint` | 通过，0 error 0 warning |
 | TypeScript | `pnpm typecheck` | 通过 |
-| 单元测试 | `pnpm test` | shared 15 项 + web 3 项，共 18 项通过 |
+| 单元测试 | `pnpm test` | shared 17 项 + web 3 项，共 20 项通过 |
 | 生产构建 | `pnpm build` | 通过；无效 `DATABASE_URL` 下构建同样通过 |
 | 核心 API 冒烟 | `pnpm --filter @campus/web exec node scripts/api-smoke.mjs` | 60 通过 / 0 失败 |
 | 校园圈 API 冒烟 | `pnpm --filter @campus/web exec node scripts/community-smoke.mjs` | 51 通过 / 0 失败 |

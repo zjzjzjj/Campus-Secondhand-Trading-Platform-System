@@ -196,6 +196,32 @@ export const sensitiveWordInputSchema = z.object({
   word: z.string().trim().min(1, "请输入敏感词").max(30),
 });
 
+export const aiImageWriterSchema = z.object({
+  mode: z.enum(["listing", "post"]),
+  imageUrls: z
+    .array(z.string().trim().min(1, "图片地址不能为空").max(500))
+    .min(1, "请先上传一张图片")
+    .max(4, "最多选择 4 张图片进行识图"),
+  title: z.string().trim().max(60, "标题最多 60 个字").optional().default(""),
+  description: z.string().trim().max(2000, "描述最多 2000 个字").optional().default(""),
+  categoryName: z.string().trim().max(30).optional().default(""),
+  condition: z.string().trim().max(20).optional().default(""),
+  priceYuan: z.coerce
+    .number({ invalid_type_error: "价格格式不正确" })
+    .min(0, "价格不能为负数")
+    .max(999999, "价格过高")
+    .nullable()
+    .optional(),
+  originalPriceYuan: z.coerce
+    .number({ invalid_type_error: "原价格式不正确" })
+    .min(0, "原价不能为负数")
+    .max(999999, "原价过高")
+    .nullable()
+    .optional(),
+  campusArea: z.string().trim().max(30).optional().default(""),
+  extraPrompt: z.string().trim().max(200, "补充说明最多 200 个字").optional().default(""),
+});
+
 export const listingAiSchema = z.object({
   action: z.enum(["generate", "optimize", "estimate"]),
   title: z.string().trim().max(60, "标题最多 60 个字").optional().default(""),

@@ -19,6 +19,7 @@
 | ![校园圈](docs/screenshots/desktop-community.png) | ![笔记详情](docs/screenshots/desktop-community-market.png) |
 | **校园圈 · 发布笔记** | **校园圈 · 个人主页** |
 | ![发布笔记](docs/screenshots/desktop-community-new.png) | ![个人主页](docs/screenshots/desktop-community-profile.png) |
+| ![识图写闲置](docs/screenshots/desktop-sell-ai-vision.png) | ![识图写笔记](docs/screenshots/desktop-community-ai-vision.png) |
 | **移动端校园圈** | **后台 · 校园圈管理** |
 | ![移动端校园圈](docs/screenshots/mobile-community.png) | ![校园圈管理](docs/screenshots/desktop-admin-community.png) |
 
@@ -31,7 +32,7 @@
 - **实时聊天**：独立 Socket.IO 服务，支持文本、图片与系统消息、未读数、已读状态；发送敏感词自动打码；Socket 不可用时自动降级为 6 秒轮询。
 - **面交订单状态机**：申请预约、卖家确认/拒绝、双方取消、交接码核验完成、超时自动关闭、双方评价与信用分累加。交接码只在确认后仅对买家可见，卖家完成订单时才进行核验。
 - **并发安全**：同一商品在 20 个并发预约请求下只有 1 个成功，其余返回 409。通过事务内 `SELECT ... FOR UPDATE` 行锁与活跃订单检查实现。
-- **AI 发布助手**：在发布/编辑闲置页接入智谱 `GLM-4.7-Flash`，支持根据标题、成色、原价与补充信息一键生成商品描述、优化已有描述、估算合理成交价区间，并可一键采用到表单；关闭深度思考以降低响应延迟，服务端做登录校验、频率限制与 JSON 结果校验。
+- **AI 发布助手与识图写作**：接入智谱双模型。语言模型 `GLM-4.7-Flash` 负责写商品描述、优化描述与估算价格；在闲置发布页上传实物图后，视觉模型 `GLM-4.6V-Flash` 识图，再由 `GLM-4.7-Flash` 自动生成标题、描述、分类与成色建议。校园圈发布页同样支持上传分享图自动生成笔记标题、分类与分段正文，生成结果自动填入表单并可继续修改；服务端做登录校验、频率限制、图片压缩与 JSON 结果校验。
 - **内容治理**：发布敏感词拦截、举报、管理员认证审核、商品下架/恢复、举报结案/下架/封禁、用户封禁/解封、分类与敏感词管理、公告与审计日志；举报与后台处置覆盖笔记、评论、商品、用户与消息，校园圈笔记支持隐藏、恢复与删除。
 - **管理后台**：数据概览、认证审核、商品管理、校园圈管理、举报处理、用户管理、分类与治理。
 - **响应式体验**：1440px、768px、375px 三档宽度均无横向溢出，移动端提供类似小红书的五栏底部导航（首页 / 校园圈 / ＋发布 / 消息 / 我的）；全部 30 件演示闲置使用实物商品照片，校园圈 16 张实拍场景图与 17 条演示笔记均托管在本地 `public/demo` 目录，不依赖外链图床。
@@ -46,7 +47,7 @@
 | 实时通信 | Socket.IO 4、可选 Redis Adapter、内部 `/internal/emit` 推送接口 |
 | 文件存储 | sharp 转 WebP；本地文件或 S3/MinIO 双驱动 |
 | 校验与领域逻辑 | Zod、共享状态机与权限纯函数（`@campus/shared`） |
-| AI 发布助手 | 智谱开放平台 `GLM-4.7-Flash`（OpenAI 兼容 Chat Completions 接口，服务端代理调用） |
+| AI 发布助手 | 智谱开放平台 `GLM-4.7-Flash`（文案与估价）+ `GLM-4.6V-Flash`（识图，可选配置 `GLM-4.6V` 作为回退），OpenAI 兼容 Chat Completions 接口，服务端代理调用 |
 | 测试 | Vitest、Playwright（桌面 Chromium + 移动 Chromium）、自研 API 冒烟脚本与三档宽度视觉检查脚本 |
 | 部署 | Docker 多阶段构建、Docker Compose（MySQL、Redis、MinIO、Web、Realtime、Caddy）、GitHub Actions |
 
@@ -87,7 +88,8 @@ docker compose down -v       # 连同数据卷一起清理
 pnpm install
 cp .env.example .env         # Windows PowerShell: Copy-Item .env.example .env
 # 编辑 .env，将 DATABASE_URL 指向本机 MySQL，并设置 SESSION_SECRET
-# 如需启用发布页 AI 助手，在 .env 中填写 ZHIPU_API_KEY（未配置时仅 AI 助手不可用）
+# 如需启用 AI 发布助手与识图写作，在 .env 中填写 ZHIPU_API_KEY
+# 默认模型：ZHIPU_MODEL=glm-4.7-flash、ZHIPU_VISION_MODEL=glm-4.6v-flash；未配置时仅 AI 功能不可用
 pnpm db:setup                # 执行迁移并灌入演示数据
 pnpm dev                     # 同时启动 Web(3000) 与 Realtime(4001)
 ```
@@ -144,12 +146,13 @@ pnpm start
 | --- | --- |
 | `pnpm lint` | 通过，0 error 0 warning |
 | `pnpm typecheck` | 通过 |
-| `pnpm test` | shared 15 项 + web 3 项，共 18 项全部通过 |
+| `pnpm test` | shared 17 项 + web 3 项，共 20 项全部通过 |
 | `pnpm build` | Next.js 15.5.31 生产构建通过（含无数据库环境构建验证） |
 | 核心 API 冒烟 | `api-smoke.mjs` 60 通过 / 0 失败，覆盖注册认证、上传、发布、搜索、收藏、聊天打码、20 并发预约、状态机、交接码权限、评价、举报、封禁、退出 |
 | 校园圈 API 冒烟 | `community-smoke.mjs` 51 通过 / 0 失败，覆盖游标分页、分类搜索、关注流、发布校验与关联闲置、点赞收藏评论、关注、举报与后台隐藏恢复删除 |
 | Playwright E2E | 16 通过 / 0 失败（8 个关键场景 × 桌面与移动 Chromium，含校园圈刷帖互动与带图发布） |
 | 视觉与响应式检查 | 32 张截图覆盖 1440 / 768 / 375，全部页面水平溢出 0、无 console/page error |
+| AI 发布与识图写作 | 手工实测通过：`GLM-4.7-Flash` 文字助手写描述/优化/估价；`GLM-4.6V-Flash + GLM-4.7-Flash` 在闲置发布页与校园圈发布页上传图片自动生成并回填标题、描述/正文、分类与成色；免费模型高峰期存在瞬时 429，服务端自动退避重试 |
 
 > 本机未安装 Docker，因此 `docker compose up` 未在本地实际运行；Compose 与 Dockerfile 按相同的运行时环境变量编写，并以无数据库构建、S3 驱动代码路径与同构本地进程进行了验证。在具备 Docker 的全新机器上首次启动后，建议执行一次 `docker compose logs migrate` 确认迁移与种子数据完成。
 
@@ -194,9 +197,9 @@ MIT License，保留上游 OneStopShop 版权声明，详见 [LICENSE](LICENSE)�
 
 ## 已知边界
 
-- 不包含在线支付、资金托管、快递物流、微信小程序、原生 App 与 AI 智能推荐算法；发布页的 AI 小助手仅用于描述文案与价格估算辅助，生成结果需用户自行核对后发布。
+- 不包含在线支付、资金托管、快递物流、微信小程序、原生 App 与 AI 智能推荐算法；发布页的 AI 小助手与识图写作仅用于文案、分类、成色与价格估算辅助，生成结果需用户自行核对后发布。
 - 校园圈首版聚焦图文笔记，不含视频、直播、陌生人私信、群聊、话题主页与楼中楼评论；发现流按发布时间倒序，关注流展示已关注作者的最新笔记，不做个性化推荐。
-- AI 发布助手依赖智谱开放平台 API，未配置 `ZHIPU_API_KEY` 时页面会给出提示但不影响其余发布流程；模型繁忙时接口会自动重试并返回“使用人数较多，请稍后再试”。
+- AI 发布助手与识图写作依赖智谱开放平台 API，未配置 `ZHIPU_API_KEY` 时页面会给出提示但不影响其余发布流程；`GLM-4.6V-Flash` 与 `GLM-4.7-Flash` 为免费 Flash 模型，高峰期可能出现瞬时 429 限流，服务端会自动退避重试（识图约 10–35 秒完成，若仍失败会提示稍后重试）。
 - 演示模式的邮箱验证码通过接口返回并自动填入，不依赖外部邮件服务；配置 SMTP 后可切换到真实发送。
 - 接口限流为进程内存储，适合单实例演示；多实例部署时应替换为 Redis 限流。
 - 未认证用户可浏览与搜索，也可在校园圈发布图文笔记与互动（展示未认证标识）；发布闲置与发起面交需要已通过校园认证。

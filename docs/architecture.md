@@ -124,7 +124,17 @@ stateDiagram-v2
   - 笔记与评论举报进入统一 `reports` 表（`target_type` 扩展 `post`、`comment`），管理员举报页可查看内容摘要并执行隐藏并结案、封禁作者或驳回；被隐藏内容立即从公开流与详情中消失。
 - **演示素材**：校园圈 16 张场景图片位于 `apps/web/public/demo/community`，压缩为 WebP 并记录在 `apps/web/public/demo/real/CREDITS.md` 的校园圈章节；17 条种子笔记覆盖学习、工作、日常、交友与闲置分类，含 27 条评论、点赞收藏与关注关系。
 
-## 9. 存储与环境变量
+## 9. AI 发布助手与识图写作
+
+- **统一调用层**：`apps/web/src/lib/zhipu.ts` 封装智谱 Chat Completions 接口，请求体固定携带 `thinking: { type: "disabled" }` 以降低延迟；`callZhipuModel` 对 429 / 5xx / 1305 与超时进行指数式退避重试（默认 5 次，间隔 1.8 / 3.5 / 6 / 9 秒），并把鉴权、限流、超时、网络、响应格式错误转换为 `AppError`；`extractZhipuJson` 兼容模型输出被代码块包裹的情况。
+- **双模型分工**：语言模型默认 `glm-4.7-flash`，用于 `/api/ai/listing-assistant` 的写描述、优化描述与估价，以及识图写作第二阶段的文案创作；视觉模型默认 `glm-4.6v-flash`，在 `callVisionWithFallback` 中先以主模型尝试最多 4 次（间隔 2.5 / 4 / 6 秒），容量、超时或网络失败时回退到 `ZHIPU_VISION_FALLBACK_MODEL`（默认 `glm-4.6v`，最多 2 次），响应返回实际 `visionModel` 与 `visionFallbackUsed`。模型均通过环境变量可配置，便于在免费额度或限流波动时调整。
+- **识图写作两阶段管线**：`POST /api/ai/image-writer` 先校验登录、封禁状态与频率限制（每用户 10 分钟 15 次），再读取图片：`/api/files/...` 走 `readStoredFile`，`/demo/...` 读取 `apps/web/public/demo`，统一用 sharp 缩至最长边 1024px、JPEG q82 后转为 data URL。第一阶段视觉模型只输出“图片中可见事实”的结构化 JSON（主体、外观、配件、背景、文字等），第二阶段把事实 JSON、用户补充信息与当前表单字段交给语言模型写成严格 JSON。
+  - `listing` 模式输出标题（4–60 字）、描述（80–400 字）、数据库启用分类 id、成色枚举与成色提醒；提示词要求只描述可见外观，不写“无划痕”“无磨损”等无法仅凭图片确认的绝对保证，并在页面提示按实物核对。
+  - `post` 模式输出标题（8–30 字）、正文（220–380 字、2–4 段、自然段间 `\n\n`）、分类与 2–5 个话题标签；学习、图书馆自习、备考复习与课程攻略优先归类 `study`，非 `market` 分类不允许硬广。文本结果解析失败会再调用一次，仍失败返回 502。
+- **前端交互**：`AiListingAssistant` 在闲置发布页新增“图片识图写作”区块，`PostAiWriter` 在校园圈发布页位于图片卡片与正文卡片之间；按钮在无图时禁用并提示。生成成功后，如果标题与正文/描述均为空则自动回填标题、描述、分类与成色（社区还会清空非闲置分类的关联商品），已有内容时展示结果卡片与“采用生成内容 / 重新生成”，不覆盖用户输入。结果卡展示实际视觉与文案模型、分类/成色标签与话题标签，错误通过 `role="alert"` 展示。
+- **相关环境变量**：`ZHIPU_API_KEY`、`ZHIPU_BASE_URL`、`ZHIPU_MODEL`、`ZHIPU_VISION_MODEL`、`ZHIPU_VISION_FALLBACK_MODEL`。密钥仅保存在本地 `.env` 或部署环境变量中，示例见 `.env.example` 与 `docker-compose.yml`。
+
+## 10. 存储与环境变量
 
 | 变量 | 说明 |
 | --- | --- |
@@ -136,10 +146,12 @@ stateDiagram-v2
 | `REDIS_URL` | 可选，启用 Socket.IO Redis Adapter |
 | `STORAGE_DRIVER` / `LOCAL_UPLOAD_DIR` / `S3_*` | 上传存储驱动与参数 |
 | `SMTP_*` | 可选，配置后真实发送验证码邮件 |
+| `ZHIPU_API_KEY` / `ZHIPU_BASE_URL` / `ZHIPU_MODEL` | 智谱 API 密钥、接口地址与语言模型（默认 `glm-4.7-flash`） |
+| `ZHIPU_VISION_MODEL` / `ZHIPU_VISION_FALLBACK_MODEL` | 识图主视觉模型（默认 `glm-4.6v-flash`）与可选回退视觉模型（默认 `glm-4.6v`） |
 
 Web 与 Realtime 启动时通过 `loadRootEnv()` 从 `process.cwd()` 向上查找仓库根目录并加载根 `.env`，容器环境直接使用注入的环境变量。
 
-## 10. 与原计划的实现差异
+## 11. 与原计划的实现差异
 
 为在有限时间内交付可运行、可测试的完整闭环，部分实现相对计划做了等价或更轻量的调整：
 

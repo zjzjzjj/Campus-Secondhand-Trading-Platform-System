@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Calculator, Check, Loader2, PenLine, RefreshCw, Sparkles, Wand2 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Calculator, Check, Loader2, PenLine, RefreshCw, ScanSearch, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { CONDITION_LABEL } from "@campus/shared";
 import { cn } from "@/lib/utils";
@@ -12,15 +13,34 @@ type AiResult =
   | { action: "generate" | "optimize"; description: string }
   | { action: "estimate"; minPrice: number; maxPrice: number; suggestedPrice: number; reason: string };
 
+type ListingCondition = "new" | "like_new" | "good" | "fair";
+
+type VisionListingResult = {
+  mode: "listing";
+  title: string;
+  description: string;
+  categoryId: number;
+  categoryName: string;
+  condition: ListingCondition;
+  conditionNote?: string;
+  visionModel: string;
+  textModel: string;
+  visionFallbackUsed?: boolean;
+};
+
 type Props = {
   title: string;
   description: string;
   categoryName: string;
-  condition: "new" | "like_new" | "good" | "fair";
+  condition: ListingCondition;
   price: string;
   originalPrice: string;
   campusArea: string;
+  images: string[];
+  onApplyTitle: (value: string) => void;
   onApplyDescription: (value: string) => void;
+  onApplyCategoryId: (value: number) => void;
+  onApplyCondition: (value: ListingCondition) => void;
   onApplyPrice: (value: string) => void;
 };
 
@@ -38,12 +58,20 @@ export function AiListingAssistant({
   price,
   originalPrice,
   campusArea,
+  images,
+  onApplyTitle,
   onApplyDescription,
+  onApplyCategoryId,
+  onApplyCondition,
   onApplyPrice,
 }: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [extraPrompt, setExtraPrompt] = useState("");
-  const [loading, setLoading] = useState<AiAction | null>(null);
+  const [loading, setLoading] = useState<AiAction | "vision" | null>(null);
   const [result, setResult] = useState<AiResult | null>(null);
+  const [visionResult, setVisionResult] = useState<VisionListingResult | null>(null);
+  const [visionApplied, setVisionApplied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
 
@@ -52,8 +80,72 @@ export function AiListingAssistant({
   const canOptimize = description.trim().length >= 10;
   const canEstimate = title.trim().length >= 2 || extraPrompt.trim().length >= 4;
 
+  function applyVisionResult(data: VisionListingResult) {
+    onApplyTitle(data.title);
+    onApplyDescription(data.description);
+    onApplyCategoryId(data.categoryId);
+    onApplyCondition(data.condition);
+    setVisionApplied(true);
+  }
+
+  async function runVision() {
+    setError(null);
+    if (images.length === 0) {
+      const message = "先在上方「实物图片」上传至少一张照片，AI 才能识图写文案";
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    setLoading("vision");
+    setVisionResult(null);
+    setVisionApplied(false);
+    setResult(null);
+    setApplied(false);
+    try {
+      const response = await fetch("/api/ai/image-writer", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          mode: "listing",
+          imageUrls: images.slice(0, 4),
+          title,
+          description: "",
+          categoryName,
+          condition: CONDITION_LABEL[condition] ?? condition,
+          priceYuan: toNumberOrNull(price),
+          originalPriceYuan: toNumberOrNull(originalPrice),
+          campusArea,
+          extraPrompt,
+        }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        router.push(`/login?next=${encodeURIComponent(pathname)}`);
+        return;
+      }
+      if (!response.ok || !json.ok) throw new Error(json.error ?? "AI 识图暂时不可用，请稍后再试");
+      const data = json.data as VisionListingResult;
+      setVisionResult(data);
+      const hasExisting = title.trim().length > 0 || description.trim().length > 0;
+      if (!hasExisting) {
+        applyVisionResult(data);
+        toast.success("已根据图片自动填入标题、描述、分类与成色");
+      } else {
+        toast.success("识图文案已生成，可在下方预览并采用");
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "AI 识图暂时不可用，请稍后再试";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setLoading(null);
+    }
+  }
+
   async function run(action: AiAction) {
     setError(null);
+    setVisionResult(null);
+    setVisionApplied(false);
     if (action === "generate" || action === "estimate") {
       if (!(action === "generate" ? canGenerate : canEstimate)) {
         const message = "先填写商品标题，或在下方补充一句物品信息";
@@ -123,22 +215,49 @@ export function AiListingAssistant({
             </span>
             <div>
               <h2 className="font-display text-base font-bold text-paper">AI 发布小助手</h2>
-              <p className="mt-0.5 text-[11px] text-paper/60">写商品描述 · 优化文案 · 估算合理价格</p>
+              <p className="mt-0.5 text-[11px] text-paper/60">识图写作 · 写商品描述 · 优化文案 · 估算价格</p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium tracking-wide text-paper/80">
             <span className="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden />
-            GLM-4.7-Flash
+            GLM-4.6V-Flash × GLM-4.7-Flash
           </span>
         </div>
 
         <p className="mt-3.5 text-xs leading-5 text-paper/70">
-          先填写标题、成色或价格，也可以直接告诉我这是什么。AI 会结合当前表单信息帮你写描述、润色文案，或参考校园二手行情给出估价。
+          上传实物图后可「识图生成文案」：视觉模型先看懂图片，语言模型再写成可直接发布的标题、描述、分类与成色建议。也可以补充信息后让 AI 单独写描述、润色文案或估价。
         </p>
+
+        <div className="mt-4 rounded-2xl border border-lime/25 bg-lime/[0.08] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-lime">
+                <ScanSearch className="h-3.5 w-3.5" /> 图片识图写作
+              </p>
+              <p className="mt-1 text-[11px] leading-5 text-paper/65">
+                看实物图自动写出标题、描述、分类和成色建议，并可自动填入表单。
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void runVision()}
+              disabled={busy || images.length === 0}
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-lime px-4 text-xs font-semibold text-forest-950 transition hover:bg-lime/90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading === "vision" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ScanSearch className="h-3.5 w-3.5" />}
+              {loading === "vision" ? "正在看图写作…" : "识图生成文案"}
+            </button>
+          </div>
+          <p className="mt-2 text-[11px] leading-5 text-paper/50">
+            {images.length === 0
+              ? "先在上方「实物图片」上传至少一张照片，即可一键识图生成文案。"
+              : `将识别前 ${Math.min(images.length, 4)} 张实物图片，约 10–35 秒完成（高峰期会自动重试）；生成后自动填入标题、描述、分类与成色建议，请按实物核对。`}
+          </p>
+        </div>
 
         <div className="mt-4">
           <label htmlFor="ai-extra-prompt" className="text-[11px] font-medium text-paper/65">
-            补充信息（选填）
+            补充信息（选填，识图与文字生成都会参考）
           </label>
           <input
             id="ai-extra-prompt"
@@ -186,6 +305,58 @@ export function AiListingAssistant({
           <p role="alert" className="mt-3 rounded-xl border border-coral/30 bg-coral/15 px-3.5 py-2.5 text-xs leading-5 text-[#ffd9cf]">
             {error}
           </p>
+        ) : null}
+
+        {visionResult ? (
+          <div className="mt-4 rounded-2xl border border-forest-900/10 bg-[#fffdf8] p-4 text-ink" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] font-medium text-ink-muted">
+                {visionResult.visionFallbackUsed ? "识图生成结果（已自动匹配可用视觉模型）" : "识图生成结果"}
+              </p>
+              <span className="rounded-full bg-forest-50 px-2.5 py-0.5 text-[10px] font-medium text-forest-700">
+                {visionResult.categoryName} · {CONDITION_LABEL[visionResult.condition] ?? visionResult.condition}
+              </span>
+            </div>
+            <p className="mt-2 text-sm font-bold leading-6 text-ink">{visionResult.title}</p>
+            <p className="mt-1.5 max-h-44 overflow-y-auto whitespace-pre-wrap text-sm leading-6 text-ink-soft">
+              {visionResult.description}
+            </p>
+            {visionResult.conditionNote ? (
+              <p className="mt-2 rounded-xl bg-cream px-3 py-2 text-[11px] leading-5 text-ink-muted">
+                成色提醒：{visionResult.conditionNote}
+              </p>
+            ) : null}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  applyVisionResult(visionResult);
+                  toast.success("已填入表单，可继续修改");
+                }}
+                disabled={visionApplied || busy}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition",
+                  visionApplied
+                    ? "bg-forest-50 text-forest-700"
+                    : "bg-forest-800 text-paper hover:bg-forest-700 disabled:opacity-60",
+                )}
+              >
+                <Check className="h-3.5 w-3.5" />
+                {visionApplied ? "已填入表单" : "采用生成内容"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void runVision()}
+                disabled={busy}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-forest-900/10 bg-white px-3.5 text-xs font-medium text-ink-soft transition hover:border-forest-500 disabled:opacity-60"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> 重新识图
+              </button>
+            </div>
+            <p className="mt-2.5 text-[10px] text-ink-muted">
+              视觉 {visionResult.visionModel}（{visionResult.visionFallbackUsed ? "高峰回退" : "默认"}）· 文案 {visionResult.textModel}；分类、成色与描述请按实物核对。
+            </p>
+          </div>
         ) : null}
 
         {result ? (

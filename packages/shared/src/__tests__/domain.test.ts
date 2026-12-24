@@ -9,6 +9,7 @@ import {
 import { canReserveListing, orderRoleForUser } from "../permissions";
 import { decodePostCursor, encodePostCursor, formatPrice, maskSensitiveWords, pageRange, yuanToCents } from "../utils";
 import {
+  aiImageWriterSchema,
   listingInputSchema,
   orderCreateSchema,
   postCommentSchema,
@@ -132,6 +133,28 @@ describe("community validation", () => {
     expect(postCommentSchema.safeParse({ content: "同款书桌，已私信" }).success).toBe(true);
     expect(postCommentSchema.safeParse({ content: "   " }).success).toBe(false);
     expect(postCommentSchema.safeParse({ content: "字".repeat(301) }).success).toBe(false);
+  });
+});
+
+describe("AI image writer validation", () => {
+  it("accepts listing and post image generation inputs", () => {
+    const listing = aiImageWriterSchema.safeParse({
+      mode: "listing",
+      imageUrls: ["/api/files/listings/2026/12/demo.webp"],
+      extraPrompt: "带原装笔和保护壳",
+    });
+    expect(listing.success).toBe(true);
+    const post = aiImageWriterSchema.safeParse({
+      mode: "post",
+      imageUrls: ["/demo/community/library-window.webp", "/demo/community/library-study.webp"],
+    });
+    expect(post.success).toBe(true);
+  });
+
+  it("rejects missing or excessive images and invalid modes", () => {
+    expect(aiImageWriterSchema.safeParse({ mode: "listing", imageUrls: [] }).success).toBe(false);
+    expect(aiImageWriterSchema.safeParse({ mode: "post", imageUrls: ["/a", "/b", "/c", "/d", "/e"] }).success).toBe(false);
+    expect(aiImageWriterSchema.safeParse({ mode: "other", imageUrls: ["/demo/a.webp"] }).success).toBe(false);
   });
 });
 

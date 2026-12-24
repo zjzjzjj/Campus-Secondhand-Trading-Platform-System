@@ -20,6 +20,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { CommunityCategoryIcon, categoryToneClass } from "./category-icon";
+import { PostAiWriter } from "./post-ai-writer";
 
 export type PostFormImage = { url: string; width: number; height: number };
 
@@ -150,6 +151,14 @@ export function PostForm({
     if (found && !title.trim()) {
       setTitle(found.title.slice(0, MAX_POST_TITLE));
     }
+  }
+
+  function applyAiResult(data: { title: string; content: string; category: PostCategory }) {
+    setTitle(data.title.slice(0, MAX_POST_TITLE));
+    setContent(data.content.slice(0, MAX_POST_CONTENT));
+    setCategory(data.category);
+    if (data.category !== "market") setListingId("");
+    setError(null);
   }
 
   function validate() {
@@ -295,6 +304,14 @@ export function PostForm({
             推荐使用自己拍摄的竖图或 4:3 实拍图，清晰、不裁剪主体；请勿上传网图或包含他人隐私的截图。
           </p>
         </section>
+
+        <PostAiWriter
+          images={images}
+          title={title}
+          content={content}
+          campusArea={campusArea}
+          onApply={applyAiResult}
+        />
 
         <section className="surface p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
