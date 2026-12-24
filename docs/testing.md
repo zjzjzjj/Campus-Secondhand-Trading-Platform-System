@@ -6,22 +6,24 @@
 
 | 层次 | 工具 | 位置 | 覆盖内容 |
 | --- | --- | --- | --- |
-| 领域单元测试 | Vitest | `packages/shared/src/__tests__/domain.test.ts` | 面交状态机迁移、权限判断、闲置与笔记校验模型、游标编解码、价格与敏感词工具 |
+| 领域单元测试 | Vitest | `packages/shared/src/__tests__/domain.test.ts` | 20 项：面交状态机迁移、权限判断、闲置与笔记校验、钱包充值金额校验、AI 选品 query 校验、分类树构建/子树/路径/叶子判断、游标编解码、价格与敏感词工具 |
 | Web 单元测试 | Vitest | `apps/web/src/lib/__tests__/utils.test.ts` | 站内跳转白名单、价格格式、文本截断、类名合并、头像渐变 |
 | 核心接口集成冒烟 | Node 脚本 `fetch` | `apps/web/scripts/api-smoke.mjs` | 60 项断言：注册登录、认证审核、上传、发布、搜索、收藏、聊天打码、拒绝/取消、并发预约、交接码权限、评价、举报、封禁、退出 |
 | 校园圈接口冒烟 | Node 脚本 `fetch` | `apps/web/scripts/community-smoke.mjs` | 51 项断言：发现/关注流、分类搜索、游标分页、发布校验、关联闲置权限、点赞收藏评论幂等、关注、举报、后台隐藏恢复删除 |
 | 浏览器 E2E | Playwright | `apps/web/e2e/smoke.spec.ts` | 8 个关键场景 × 桌面 Chromium 与移动 Chromium，共 16 项；新增校园圈刷帖互动与带图发布关联闲置 |
 | 视觉与响应式 | Playwright 脚本 | `apps/web/scripts/ui-check.mjs` | 1440 / 768 / 375 三档宽度，32 张截图，覆盖首页、闲置、社区、发布、个人主页、后台，检查横向溢出与 console/page error |
+| 新功能验收 | Playwright 脚本 | `apps/web/scripts/visual-check.mjs` | 首页 AI 选品入口、AI 选品提交与结果（桌面 + 手机）、多级分类筛选页、发布页大类→子类级联、钱包演示充值（520→570）、订单/用户主页双信誉与评价、后台分类树，检查溢出与模型型号不外露 |
 
 另有静态检查与构建验证：`pnpm lint`、`pnpm typecheck`、`pnpm build`，以及关闭数据库连接（指向无效端口）验证 Next.js 生产构建不依赖构建期数据库查询。
 
 AI 发布助手与识图写作依赖外部智谱 API，未纳入 CI 自动化断言；本地已通过接口脚本与 Playwright 实测。原有文字助手实测 `estimate`、`generate`、`optimize` 三个动作以及“采用建议价 / 采用描述”交互，截图见 `.data/screenshots/sell-ai-*.png`。新增识图写作的验证如下：
 
-- `listing` 模式（`/demo/real/ipad-air-5.webp`）：接口返回 200，约 15.0 秒，标题“银色iPad配原装笔，自用一年带壳出”，分类数码电子（id 1）、成色 `like_new`，`visionModel: "glm-4.6v-flash"`、`visionFallbackUsed: false`、`textModel: "glm-4.7-flash"`。
-- `post` 模式（`/demo/community/library-window.webp`，补充期末周图书馆自习攻略）：接口返回 200，约 27.1 秒，标题“期末周图书馆三层靠窗座位实测”，分类 `study`，3 段正文约 270 字，含窗边紫花树、木质书桌与粉色水杯等画面细节。
-- 闲置发布页浏览器实测：通过页面文件选择上传 `math-books.webp`（服务端保存为 `/api/files/...`）后点击“识图生成文案”，约 34.1 秒自动回填标题、描述、分类“教材书籍”（id 2）与成色“轻微使用”，并在结果卡展示视觉与文案模型；截图 `.data/screenshots/sell-vision-generated.png`。
-- 校园圈发布页浏览器实测：上传 `library-window.webp` 并填写分享主题后点击“识图生成优质笔记”，约 50.1 秒（含高峰 429 自动退避重试）自动回填标题、分类“学习”与正文 271 字，无 console/page error、横向溢出为 0；截图 `.data/screenshots/community-ai-generated.png`。
-- 手机视口（390×844）检查闲置与笔记发布页的 AI 识图卡片排版，横向溢出均为 0、无控制台错误。因免费 Flash 模型存在高峰瞬时 429 与响应波动，测试时需容忍自动重试或稍后重试；未配置 `ZHIPU_API_KEY` 时返回 503 并在页面提示但不影响其余发布流程。
+- `listing` 模式（`/demo/real/ipad-air-5.webp`）：接口返回 200，标题“银色iPad配原装笔，自用一年带壳出”，分类为叶子分类、成色 `like_new`；响应保留模型字段用于排查，前端页面不展示模型型号。
+- `post` 模式（`/demo/community/library-window.webp`）：接口返回 200，标题“期末周图书馆三层靠窗座位实测”，分类 `study`，3 段正文约 270 字。
+- 闲置发布页：上传实物图后点击“识图生成文案”自动回填标题、描述、叶子分类与成色，并同步切换大类选择；请求失败时返回 502/503 并在页面提示，不阻断手动发布。
+- 校园圈发布页：上传分享图并填写主题后点击“识图生成优质笔记”自动回填标题、分类“学习”与正文。
+- AI 选品助手：`POST /api/ai/search-advisor` 输入「我是大三计算机专业的，准备考研」返回选品摘要、考研资料 / 公共课教材 / 专业课教材 / 键盘鼠标等分类链接与 8 件商品；手机视口下同样展示；模型超时或限流时使用本地规则兜底。
+- 余额演示充值：`POST /api/wallet/recharge` 充 88 元后余额 520→608 元并生成流水；`visual-check.mjs` 通过 UI 快捷充值 50 元验证 520→570 元并刷新流水列表；种子重置后恢复初始余额。
 
 ## 2. 本地最终验证结果
 
@@ -31,12 +33,13 @@ AI 发布助手与识图写作依赖外部智谱 API，未纳入 CI 自动化断
 | --- | --- | --- |
 | ESLint | `pnpm lint` | 通过，0 error 0 warning |
 | TypeScript | `pnpm typecheck` | 通过 |
-| 单元测试 | `pnpm test` | shared 17 项 + web 3 项，共 20 项通过 |
+| 单元测试 | `pnpm test` | shared 20 项 + web 3 项，共 23 项通过 |
 | 生产构建 | `pnpm build` | 通过；无效 `DATABASE_URL` 下构建同样通过 |
 | 核心 API 冒烟 | `pnpm --filter @campus/web exec node scripts/api-smoke.mjs` | 60 通过 / 0 失败 |
 | 校园圈 API 冒烟 | `pnpm --filter @campus/web exec node scripts/community-smoke.mjs` | 51 通过 / 0 失败 |
 | Playwright E2E | `pnpm test:e2e` | 16 通过 / 0 失败 |
 | 响应式检查 | `pnpm --filter @campus/web exec node scripts/ui-check.mjs` | 32 张截图，overflow 全为 0，ISSUES: none |
+| 新功能验收 | `pnpm --filter @campus/web exec node scripts/visual-check.mjs` | 全项通过：AI 选品、级联分类、钱包 520→570、双信誉评价、后台分类树；overflow 全为 0，VISUAL ISSUES: none |
 
 ## 3. 复现步骤
 
@@ -92,6 +95,15 @@ pnpm --filter @campus/web exec node scripts/ui-check.mjs
 
 脚本输出到 `.data/screenshots`，打印每个页面的标题、水平溢出像素与控制台问题；存在任何溢出或 console/page error 时以非零状态退出。
 
+### 3.5 新功能验收脚本
+
+```bash
+pnpm db:seed
+pnpm --filter @campus/web exec node scripts/visual-check.mjs
+```
+
+脚本覆盖 AI 选品（真实调用一次，桌面与手机各一次）、多级分类筛选、发布页大类→子类级联、钱包快捷充值 50 元、订单与用户主页信誉评价、后台分类树，并检查页面不出现任何模型型号；输出 `new-*.png` 到 `.data/screenshots`。脚本会真实执行一次演示充值，结束后执行 `pnpm db:seed` 恢复初始数据。
+
 ## 4. 验收点与测试对应
 
 | 验收点 | 自动化或人工验证 |
@@ -110,7 +122,11 @@ pnpm --filter @campus/web exec node scripts/ui-check.mjs
 | 校园圈发布校验、关联闲置权限与敏感词 | 社区接口冒烟第 2 节：未登录 401、站外图片 422、敏感词 422、关联他人闲置 422、非作者编辑 403；E2E「卖家可以发布带图片并关联闲置的笔记」 |
 | 校园圈举报、隐藏、恢复与删除 | 社区接口冒烟第 5 节：举报去重、管理员结案隐藏笔记/评论、隐藏后详情 404、恢复可见、删除后不可访问 |
 | 登录注册、聊天、订单、举报、校园圈、后台关键页面可用 | Playwright E2E 16 项 |
-| 375 / 768 / 1440 无横向溢出和遮挡 | `scripts/ui-check.mjs` 32 张截图，人工复看首页、登录、订单、详情、校园圈、发布笔记、个人主页、后台举报与校园圈管理 |
+| 375 / 768 / 1440 无横向溢出和遮挡 | `scripts/ui-check.mjs` 与 `scripts/visual-check.mjs` 截图，人工复看首页、登录、订单、详情、校园圈、发布页级联分类、钱包、信誉主页、AI 选品与后台分类树 |
+| 多级分类与叶子校验 | `api-smoke.mjs` 发布用叶子分类 `31`（宿舍电器）；单元测试覆盖子树/路径/叶子函数；`visual-check.mjs` 验证「数码电子 → 手机 / 耳机音箱」级联 |
+| 买卖信誉与 5 分评价 | `getReviewsForUser` 展示在商品详情、用户主页、个人中心；订单卡片显示对方信誉；历史 24 组双向评价 + 2 条核心评价，信誉分保留 1 位小数 |
+| AI 选品推荐 | `search-advisor` 接口与 `visual-check.mjs` 双端验证，返回考研资料 / 教材 / 8 件商品，响应不泄漏模型字段到界面 |
+| 演示余额充值 | `rechargeWallet` 事务行锁 + 流水；API 实测 520→608，UI 实测 520→570；种子后重置为 520 |
 
 ### 超时回收手工验证记录
 

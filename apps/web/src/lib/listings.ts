@@ -7,11 +7,11 @@ import {
   listingImages,
   listings,
   recentViews,
-  reviews,
   users,
 } from "@campus/db";
 import type { ListingCondition, ListingSort } from "@campus/shared";
-import { PAGE_SIZE } from "@campus/shared";
+import { PAGE_SIZE, getCategorySubtreeIds } from "@campus/shared";
+import { getReputationsForUsers, getUserReputation } from "./reputation";
 
 export type ListingCardData = {
   id: string;
@@ -32,10 +32,13 @@ export type ListingCardData = {
   categorySlug: string;
   categoryColor: string;
   categoryIcon: string;
+  categoryParentId: number | null;
   sellerId: string;
   sellerName: string;
   sellerVerification: "unverified" | "pending" | "verified" | "rejected";
   sellerCredit: number;
+  sellerRating: number;
+  sellerReviewCount: number;
   imageUrl: string | null;
   isFavorited: boolean;
 };
@@ -75,6 +78,7 @@ function baseSelect() {
     categorySlug: categories.slug,
     categoryColor: categories.color,
     categoryIcon: categories.icon,
+    categoryParentId: categories.parentId,
     sellerId: users.id,
     sellerName: users.name,
     sellerVerification: users.verificationStatus,
@@ -83,20 +87,31 @@ function baseSelect() {
   };
 }
 
-async function attachFavorites(
-  rows: Omit<ListingCardData, "isFavorited">[],
-  viewerId?: string | null,
-): Promise<ListingCardData[]> {
-  if (!viewerId || rows.length === 0) {
-    return rows.map((row) => ({ ...row, isFavorited: false }));
-  }
+type ListingCardBase = Omit<ListingCardData, "isFavorited" | "sellerRating" | "sellerReviewCount">;
+
+async function decorateListingCards(rows: ListingCardBase[], viewerId?: string | null): Promise<ListingCardData[]> {
+  if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
-  const favRows = await getDb()
-    .select({ listingId: favorites.listingId })
-    .from(favorites)
-    .where(and(eq(favorites.userId, viewerId), inArray(favorites.listingId, ids)));
-  const set = new Set(favRows.map((row) => row.listingId));
-  return rows.map((row) => ({ ...row, isFavorited: set.has(row.id) }));
+  const sellerIds = Array.from(new Set(rows.map((row) => row.sellerId)));
+  const [favRows, reputations] = await Promise.all([
+    viewerId
+      ? getDb()
+          .select({ listingId: favorites.listingId })
+          .from(favorites)
+          .where(and(eq(favorites.userId, viewerId), inArray(favorites.listingId, ids)))
+      : Promise.resolve([]),
+    getReputationsForUsers(sellerIds),
+  ]);
+  const favSet = new Set(favRows.map((row) => row.listingId));
+  return rows.map((row) => {
+    const rep = reputations.get(row.sellerId)?.seller;
+    return {
+      ...row,
+      isFavorited: favSet.has(row.id),
+      sellerRating: rep?.rating ?? 0,
+      sellerReviewCount: rep?.count ?? 0,
+    };
+  });
 }
 
 export async function getCategories(activeOnly = true) {
@@ -116,7 +131,16 @@ export async function getListingCards(
 
   const baseConditions: SQL[] = [];
   if (!filters.includeAllStatuses) baseConditions.push(eq(listings.status, "active"));
-  if (filters.category) baseConditions.push(eq(categories.slug, filters.category));
+  if (filters.category) {
+    const allCategories = await getCategories(true);
+    const matched = allCategories.find((item) => item.slug === filters.category);
+    if (matched) {
+      const subtreeIds = getCategorySubtreeIds(allCategories, matched.id);
+      baseConditions.push(inArray(listings.categoryId, subtreeIds));
+    } else {
+      baseConditions.push(sql`1 = 0`);
+    }
+  }
   if (filters.condition) baseConditions.push(eq(listings.condition, filters.condition as ListingCondition));
   if (filters.area) baseConditions.push(eq(listings.campusArea, filters.area));
 
@@ -167,7 +191,7 @@ export async function getListingCards(
     result = await run(and(...baseConditions));
   }
 
-  const items = await attachFavorites(result.rows as Omit<ListingCardData, "isFavorited">[], viewerId);
+  const items = await decorateListingCards(result.rows as ListingCardBase[], viewerId);
   return {
     items,
     total: result.total,
@@ -201,6 +225,7 @@ export async function getListingDetail(id: string) {
       categorySlug: categories.slug,
       categoryColor: categories.color,
       categoryIcon: categories.icon,
+      categoryParentId: categories.parentId,
       sellerId: users.id,
       sellerName: users.name,
       sellerAvatar: users.avatarUrl,
@@ -218,15 +243,9 @@ export async function getListingDetail(id: string) {
   const listing = rows[0];
   if (!listing) return null;
 
-  const [images, sellerRatingRows, sellerSoldRows, sellerListingsRows] = await Promise.all([
+  const [images, reputation, sellerSoldRows, sellerListingsRows] = await Promise.all([
     db.select().from(listingImages).where(eq(listingImages.listingId, id)).orderBy(asc(listingImages.sortOrder)),
-    db
-      .select({
-        average: sql<number>`coalesce(avg(${reviews.rating}), 0)`,
-        count: sql<number>`count(*)`,
-      })
-      .from(reviews)
-      .where(eq(reviews.revieweeId, listing.sellerId)),
+    getUserReputation(listing.sellerId),
     db
       .select({ count: sql<number>`count(*)` })
       .from(listings)
@@ -240,8 +259,9 @@ export async function getListingDetail(id: string) {
   return {
     ...listing,
     images,
-    sellerRating: Number(sellerRatingRows[0]?.average ?? 0),
-    sellerReviewCount: Number(sellerRatingRows[0]?.count ?? 0),
+    sellerReputation: reputation,
+    sellerRating: reputation.seller.rating,
+    sellerReviewCount: reputation.seller.count,
     sellerSoldCount: Number(sellerSoldRows[0]?.count ?? 0),
     sellerActiveCount: Number(sellerListingsRows[0]?.count ?? 0),
   };
@@ -275,7 +295,7 @@ export async function getFavoriteListings(userId: string) {
     .innerJoin(users, eq(listings.sellerId, users.id))
     .where(and(eq(favorites.userId, userId), ne(listings.status, "removed")))
     .orderBy(desc(favorites.createdAt));
-  return attachFavorites(rows as Omit<ListingCardData, "isFavorited">[], userId);
+  return decorateListingCards(rows as ListingCardBase[], userId);
 }
 
 export async function getSimilarListings(listing: { id: string; categoryId: number }, limit = 4) {
@@ -293,7 +313,7 @@ export async function getSimilarListings(listing: { id: string; categoryId: numb
     )
     .orderBy(desc(listings.publishedAt))
     .limit(limit);
-  return attachFavorites(rows as Omit<ListingCardData, "isFavorited">[], null);
+  return decorateListingCards(rows as ListingCardBase[], null);
 }
 
 export async function getUserActiveListingCards(sellerId: string, viewerId?: string | null) {
@@ -304,7 +324,7 @@ export async function getUserActiveListingCards(sellerId: string, viewerId?: str
     .innerJoin(users, eq(listings.sellerId, users.id))
     .where(and(eq(listings.sellerId, sellerId), eq(listings.status, "active")))
     .orderBy(desc(listings.publishedAt), desc(listings.createdAt));
-  return attachFavorites(rows as Omit<ListingCardData, "isFavorited">[], viewerId);
+  return decorateListingCards(rows as ListingCardBase[], viewerId);
 }
 
 export async function getSellerListings(sellerId: string) {
@@ -315,7 +335,7 @@ export async function getSellerListings(sellerId: string) {
     .innerJoin(users, eq(listings.sellerId, users.id))
     .where(eq(listings.sellerId, sellerId))
     .orderBy(desc(listings.updatedAt));
-  return attachFavorites(rows as Omit<ListingCardData, "isFavorited">[], sellerId);
+  return decorateListingCards(rows as ListingCardBase[], sellerId);
 }
 
 export async function recordListingView(listingId: string, viewerId?: string | null) {

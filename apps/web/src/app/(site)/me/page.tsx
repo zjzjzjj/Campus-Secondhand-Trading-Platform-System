@@ -16,13 +16,17 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Wallet,
 } from "lucide-react";
 import { getDb, notifications } from "@campus/db";
 import { VERIFICATION_LABEL, relativeTime } from "@campus/shared";
 import { getCurrentUser } from "@/lib/auth";
 import { getFavoriteListings, getSellerListings } from "@/lib/listings";
 import { getOrdersForUser } from "@/lib/orders";
-import { Avatar } from "@/components/ui/avatar";
+import { getUserReputation } from "@/lib/reputation";
+import { getWallet } from "@/lib/wallet";
+import { yuan } from "@/lib/utils";
+import { Avatar, Stars } from "@/components/ui/avatar";
 import { Badge, VerificationBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 
@@ -31,7 +35,7 @@ export const metadata: Metadata = { title: "个人主页" };
 export default async function MePage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
   const user = (await getCurrentUser())!;
-  const [myListings, favorites, orders, recentNotifications] = await Promise.all([
+  const [myListings, favorites, orders, recentNotifications, reputation, wallet] = await Promise.all([
     getSellerListings(user.id),
     getFavoriteListings(user.id),
     getOrdersForUser(user.id),
@@ -41,6 +45,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       .where(eq(notifications.userId, user.id))
       .orderBy(desc(notifications.createdAt))
       .limit(5),
+    getUserReputation(user.id),
+    getWallet(user.id),
   ]);
 
   const activeCount = myListings.filter((item) => item.status === "active").length;
@@ -221,9 +227,57 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             <p className="mt-3 text-center text-[11px] text-ink-muted">
               {user.school || "青禾大学"} · {user.studentNo ? `学号 ${user.studentNo}` : "尚未填写学号"}
             </p>
-            <ButtonLink href={`/community/user/${user.id}`} variant="outline" size="sm" className="mt-3 w-full rounded-full">
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              {([
+                { key: "seller", label: "卖家信誉", data: reputation.seller },
+                { key: "buyer", label: "买家信誉", data: reputation.buyer },
+              ] as const).map((item) => (
+                <div key={item.key} className="rounded-2xl border border-forest-900/8 bg-cream/50 px-3 py-2.5">
+                  <p className="text-[10px] font-medium text-ink-muted">{item.label}</p>
+                  {item.data.count > 0 ? (
+                    <>
+                      <p className="mt-0.5 flex items-baseline gap-1 font-display text-lg font-extrabold text-forest-900">
+                        {item.data.rating.toFixed(1)}
+                        <span className="text-[10px] font-medium text-ink-muted">/ 5.0</span>
+                      </p>
+                      <div className="mt-1 flex items-center justify-between gap-1">
+                        <Stars value={item.data.rating} />
+                        <span className="shrink-0 text-[10px] text-ink-muted">{item.data.count} 条</span>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="mt-1.5 text-xs text-ink-muted">暂无评价</p>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <ButtonLink href={`/community/user/${user.id}#reviews`} variant="outline" size="sm" className="mt-3 w-full rounded-full">
+              <Star className="h-3.5 w-3.5" /> 查看我的交易评价
+            </ButtonLink>
+            <ButtonLink href={`/community/user/${user.id}`} variant="outline" size="sm" className="mt-2 w-full rounded-full">
               <NotebookPen className="h-3.5 w-3.5" /> 我的校园圈主页
             </ButtonLink>
+          </div>
+
+          <div className="relative overflow-hidden rounded-3xl bg-[linear-gradient(125deg,#123326_0%,#1e523b_60%,#3b7655_100%)] p-5 text-paper shadow-card">
+            <div
+              className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(214,214,116,0.4),transparent_68%)] blur-2xl"
+              aria-hidden
+            />
+            <div className="relative flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-medium text-paper/75">
+                <Wallet className="h-4 w-4 text-lime" /> 账户余额（演示）
+              </div>
+              <ButtonLink href="/me/wallet" variant="lime" size="sm" className="h-8 rounded-full px-3 text-xs">
+                充值 / 明细
+              </ButtonLink>
+            </div>
+            <p className="relative mt-3 font-display text-3xl font-extrabold tracking-tight">{yuan(wallet.balanceCents)}</p>
+            <p className="relative mt-1.5 text-[11px] leading-5 text-paper/60">
+              用于后续站内交易展示，当前仅开放演示充值，不产生真实扣款。
+            </p>
           </div>
 
           <div className="rounded-3xl border border-forest-900/10 bg-lime-soft/80 p-5">
@@ -256,6 +310,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
               <ButtonLink href={`/community/user/${user.id}`} variant="soft" size="md" className="justify-start"><NotebookPen className="h-4 w-4" /> 我的校园圈</ButtonLink>
               <ButtonLink href="/me/listings" variant="soft" size="md" className="justify-start"><PackageCheck className="h-4 w-4" /> 管理闲置</ButtonLink>
               <ButtonLink href="/orders" variant="soft" size="md" className="justify-start"><CalendarCheck className="h-4 w-4" /> 面交订单</ButtonLink>
+              <ButtonLink href="/me/wallet" variant="soft" size="md" className="justify-start"><Wallet className="h-4 w-4" /> 我的钱包</ButtonLink>
             </div>
           </div>
         </aside>

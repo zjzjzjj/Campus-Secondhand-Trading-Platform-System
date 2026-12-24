@@ -10,12 +10,21 @@ import { canReserveListing, orderRoleForUser } from "../permissions";
 import { decodePostCursor, encodePostCursor, formatPrice, maskSensitiveWords, pageRange, yuanToCents } from "../utils";
 import {
   aiImageWriterSchema,
+  aiSearchAdvisorSchema,
   listingInputSchema,
   orderCreateSchema,
   postCommentSchema,
   postInputSchema,
   registerSchema,
+  walletRechargeSchema,
 } from "../validation";
+import {
+  buildCategoryTree,
+  flattenCategoryTree,
+  getCategoryPath,
+  getCategorySubtreeIds,
+  isLeafCategory,
+} from "../categories";
 
 describe("order state machine", () => {
   it("allows the legal transitions only", () => {
@@ -190,5 +199,40 @@ describe("validation", () => {
     expect(
       orderCreateSchema.safeParse({ listingId: "l1", meetupAt: past, meetupSpot: "图书馆一楼大厅" }).success,
     ).toBe(false);
+  });
+
+  it("validates wallet recharge and AI advisor queries", () => {
+    expect(walletRechargeSchema.safeParse({ amountYuan: 100 }).success).toBe(true);
+    expect(walletRechargeSchema.safeParse({ amountYuan: 0.5 }).success).toBe(false);
+    expect(walletRechargeSchema.safeParse({ amountYuan: 5001 }).success).toBe(false);
+    expect(walletRechargeSchema.safeParse({ amountYuan: 10.999 }).success).toBe(false);
+    expect(aiSearchAdvisorSchema.safeParse({ query: "我是大三计算机专业的，准备考研" }).success).toBe(true);
+    expect(aiSearchAdvisorSchema.safeParse({ query: "a" }).success).toBe(false);
+  });
+});
+
+describe("category tree helpers", () => {
+  const rows = [
+    { id: 1, parentId: null, sortOrder: 1 },
+    { id: 11, parentId: 1, sortOrder: 1 },
+    { id: 12, parentId: 1, sortOrder: 2 },
+    { id: 21, parentId: null, sortOrder: 2 },
+    { id: 211, parentId: 11, sortOrder: 1 },
+  ];
+
+  it("builds tree and flattens with depth", () => {
+    const tree = buildCategoryTree(rows);
+    expect(tree.map((item) => item.id)).toEqual([1, 21]);
+    expect(tree[0].children.map((item) => item.id)).toEqual([11, 12]);
+    expect(flattenCategoryTree(tree).find((item) => item.id === 211)?.depth).toBe(2);
+  });
+
+  it("finds subtree ids, paths and leaves", () => {
+    expect(getCategorySubtreeIds(rows, 1)).toEqual([1, 11, 12, 211]);
+    expect(getCategorySubtreeIds(rows, 999)).toEqual([]);
+    expect(getCategoryPath(rows, 211).map((item) => item.id)).toEqual([1, 11, 211]);
+    expect(isLeafCategory(rows, 1)).toBe(false);
+    expect(isLeafCategory(rows, 12)).toBe(true);
+    expect(isLeafCategory(rows, 999)).toBe(false);
   });
 });

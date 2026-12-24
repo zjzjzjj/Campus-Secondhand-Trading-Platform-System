@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Eye, MapPin } from "lucide-react";
+import { Eye, MapPin, Star } from "lucide-react";
 import { formatPrice } from "@campus/shared";
 import type { ListingCardData } from "@/lib/listings";
 import { cn } from "@/lib/utils";
@@ -95,12 +95,20 @@ export function ListingCard({
           <div className="mt-3.5 flex items-center gap-2 border-t border-forest-900/[0.07] pt-3">
             <Avatar name={listing.sellerName} size="xs" />
             <span className="truncate text-xs text-ink-soft">{listing.sellerName}</span>
-            {listing.sellerVerification === "verified" ? (
-              <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-forest-600">
-                <span className="h-1.5 w-1.5 rounded-full bg-forest-500" />
-                已认证
-              </span>
-            ) : null}
+            <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 text-[10px] font-medium text-ink-soft">
+              {listing.sellerReviewCount > 0 ? (
+                <>
+                  <Star className="h-3 w-3 fill-[#e6a817] text-[#e6a817]" />
+                  {listing.sellerRating.toFixed(1)}
+                  <span className="text-ink-muted">({listing.sellerReviewCount})</span>
+                </>
+              ) : (
+                <span className="text-ink-muted">暂无评分</span>
+              )}
+              {listing.sellerVerification === "verified" ? (
+                <span className="ml-1 h-1.5 w-1.5 rounded-full bg-forest-500" title="已校园认证" />
+              ) : null}
+            </span>
           </div>
         </div>
       </Link>

@@ -17,7 +17,7 @@ import {
 } from "@/lib/zhipu";
 
 type ListingCondition = "new" | "like_new" | "good" | "fair";
-type CategoryOption = { id: number; name: string; slug: string };
+type CategoryOption = { id: number; name: string; slug: string; label: string };
 type VisionResult = { content: string; model: string; fallbackUsed: boolean };
 
 const LISTING_VISION_PROMPT = `请仔细观察这些二手商品实拍图，只记录从图片中能够确认的事实，禁止猜测不可见的参数、价格、购买渠道或使用历史。只输出一个 JSON 对象，不要输出 JSON 以外的内容：
@@ -173,13 +173,13 @@ ${JSON.stringify(
     2,
   )}
 
-平台可选分类（categoryId 必须从中选择数字 id）：
-${JSON.stringify(catRows)}
+平台可选分类（只能从下面的叶子分类中选择最匹配的数字 id，不可选大类）：
+${JSON.stringify(catRows.map((item) => ({ id: item.id, label: item.label })))}
 
 请生成：
 - title：12–28 字，包含物品名称、清晰可见的特征和成色信息，真实具体不浮夸，不编造无依据的型号或参数。
 - description：160–240 字，第一人称、真诚自然的学生口吻，分成两段，段落之间用 \\n\\n 分隔。第一段写物品是什么、外观与可见配件；第二段写成色、适用人群与校园公共区域当面验货说明。未确认的细节不要写成事实，可用“具体成色以实物为准，可当面验货”等中性表达；用户没提供价格时不要写价格。
-- categoryId：从平台分类候选中选最匹配的一项。
+- categoryId：从平台叶子分类候选中选最匹配的一项，必须是最具体的子分类。
 - condition：从 new / like_new / good / fair 四选一，结合视觉成色建议与用户填写成色，保持保守。
 - conditionNote：20–40 字成色提醒，只说明图片中可见的外观或需要当面确认的细节，不写“无划痕”“无磨损”等绝对结论。
 
@@ -300,11 +300,21 @@ export async function POST(request: Request) {
     const dataUrls = await Promise.all(input.imageUrls.slice(0, 4).map((url) => loadImageAsDataUrl(url)));
 
     if (input.mode === "listing") {
-      const catRows = await getDb()
-        .select({ id: categories.id, name: categories.name, slug: categories.slug })
+      const activeRows = await getDb()
+        .select({ id: categories.id, name: categories.name, slug: categories.slug, parentId: categories.parentId })
         .from(categories)
         .where(eq(categories.isActive, true))
         .orderBy(asc(categories.sortOrder), asc(categories.id));
+      const parentIds = new Set(activeRows.filter((row) => row.parentId !== null).map((row) => row.parentId as number));
+      const parentNames = new Map(activeRows.map((row) => [row.id, row.name]));
+      const catRows: CategoryOption[] = activeRows
+        .filter((row) => !parentIds.has(row.id))
+        .map((row) => ({
+          id: row.id,
+          name: row.name,
+          slug: row.slug,
+          label: row.parentId ? `${parentNames.get(row.parentId) ?? ""} / ${row.name}` : row.name,
+        }));
       if (catRows.length === 0) throw new AppError("暂无可用的商品分类，请先在后台配置分类", 500);
       const data = await generateListingCopy(dataUrls, input, catRows);
       return ok(data);

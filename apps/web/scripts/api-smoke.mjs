@@ -81,7 +81,7 @@ check(res.status === 200 && res.json?.data?.user?.verificationStatus === "unveri
 
 console.log("\n[2] 未认证权限与图片上传");
 res = await seller.post("/api/listings", {
-  title: "未认证发布测试", description: "这是一段超过十个字的测试描述内容。", categoryId: 3,
+  title: "未认证发布测试", description: "这是一段超过十个字的测试描述内容。", categoryId: 31,
   priceYuan: 10, condition: "good", campusArea: "东校区", meetupSpot: "图书馆一楼大厅", imageUrls: ["/demo/lamp.svg"],
 });
 check(res.status === 403, "未认证用户不能发布闲置", `status=${res.status}`);
@@ -127,7 +127,7 @@ console.log("\n[4] 发布闲置与敏感词拦截");
 const baseListing = {
   title: "冒烟测试护眼台灯 " + unique,
   description: "这是一段用于冒烟测试的完整描述，台灯成色很好，支持当面验货。",
-  categoryId: 3, priceYuan: 88, originalPriceYuan: 199, condition: "like_new",
+  categoryId: 31, priceYuan: 88, originalPriceYuan: 199, condition: "like_new",
   campusArea: "东校区", meetupSpot: "图书馆一楼大厅", isNegotiable: true,
   imageUrls: [uploadedUrl || "/demo/lamp.svg"], status: "active",
 };

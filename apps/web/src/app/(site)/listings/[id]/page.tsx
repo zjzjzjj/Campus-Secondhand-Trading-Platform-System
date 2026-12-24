@@ -25,6 +25,7 @@ import {
 } from "@campus/shared";
 import { getCurrentUser } from "@/lib/auth";
 import { getListingDetail, getSimilarListings, isFavorited, recordListingView } from "@/lib/listings";
+import { getReviewsForUser } from "@/lib/reputation";
 import { expireStaleOrders } from "@/lib/orders";
 import { Avatar, Stars } from "@/components/ui/avatar";
 import { Badge, ConditionBadge, VerificationBadge } from "@/components/ui/badge";
@@ -58,9 +59,10 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
     await recordListingView(id, user?.id);
   }
 
-  const [similar, favorited] = await Promise.all([
+  const [similar, favorited, sellerReviews] = await Promise.all([
     getSimilarListings(listing, 4),
     user ? isFavorited(user.id, id) : Promise.resolve(false),
+    getReviewsForUser(listing.sellerId, 3),
   ]);
 
   const statusTone =
@@ -269,7 +271,11 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
               <Avatar name={listing.sellerName} src={listing.sellerAvatar} size="lg" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="truncate font-display text-base font-bold text-ink">{listing.sellerName}</h2>
+                  <h2 className="truncate font-display text-base font-bold text-ink">
+                    <Link href={`/community/user/${listing.sellerId}`} className="transition hover:text-forest-700">
+                      {listing.sellerName}
+                    </Link>
+                  </h2>
                   <VerificationBadge status={listing.sellerVerification} compact />
                 </div>
                 <p className="mt-1 text-xs text-ink-muted">
@@ -308,6 +314,39 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
             ) : (
               <p className="mt-3 text-center text-xs text-ink-muted">这位同学还没有收到交易评价</p>
             )}
+
+            {sellerReviews.length > 0 ? (
+              <div className="mt-4 border-t border-forest-900/8 pt-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold text-ink">卖家收到的评价</p>
+                  <Link
+                    href={`/community/user/${listing.sellerId}#reviews`}
+                    className="text-[11px] font-medium text-forest-700 transition hover:text-forest-900"
+                  >
+                    查看全部
+                  </Link>
+                </div>
+                <ul className="mt-2.5 space-y-2.5">
+                  {sellerReviews.map((review) => (
+                    <li key={review.id} className="rounded-2xl bg-white/70 px-3 py-2.5 ring-1 ring-forest-900/6">
+                      <div className="flex items-center gap-2">
+                        <Avatar name={review.reviewerName} src={review.reviewerAvatar} size="xs" />
+                        <span className="truncate text-xs font-semibold text-ink">{review.reviewerName}</span>
+                        <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#b7790a]">
+                          ★ {review.rating.toFixed(1)}
+                        </span>
+                      </div>
+                      {review.content ? (
+                        <p className="mt-1.5 line-clamp-2 text-[11px] leading-5 text-ink-soft">{review.content}</p>
+                      ) : null}
+                      <p className="mt-1 truncate text-[10px] text-ink-muted">
+                        {review.listingTitle} · {relativeTime(review.createdAt)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
 
             <div className="mt-4 flex items-center gap-2 rounded-xl bg-forest-50/60 px-3.5 py-2.5 text-[11px] leading-5 text-ink-muted">
               <ShieldCheck className="h-4 w-4 shrink-0 text-forest-600" />

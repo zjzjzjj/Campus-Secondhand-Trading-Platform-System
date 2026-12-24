@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Filter, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Filter, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import {
   CAMPUS_AREAS,
   CONDITIONS,
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/button";
 import { ListingGrid } from "@/components/site/listing-card";
 import { CategoryIcon } from "@/components/site/category-icon";
+import { AiSearchAdvisor } from "@/components/site/ai-search-advisor";
 
 export const metadata: Metadata = { title: "逛闲置" };
 
@@ -50,6 +51,11 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
   ]);
 
   const currentCategory = categories.find((item) => item.slug === params.category);
+  const currentParent = currentCategory?.parentId
+    ? categories.find((item) => item.id === currentCategory.parentId)
+    : undefined;
+  const activeTopCategoryId = currentParent?.id ?? (currentCategory?.parentId === null ? currentCategory?.id : undefined);
+  const topCategories = categories.filter((item) => item.parentId === null);
   const hasFilters = Boolean(params.q || params.category || condition || params.area);
 
   function hrefWith(overrides: Partial<Params>) {
@@ -83,6 +89,14 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
         {currentCategory ? (
           <>
             <ChevronRight className="h-3 w-3" />
+            {currentParent ? (
+              <>
+                <Link href={`/listings?category=${currentParent.slug}`} className="hover:text-forest-800">
+                  {currentParent.name}
+                </Link>
+                <ChevronRight className="h-3 w-3" />
+              </>
+            ) : null}
             <span className="text-forest-800">{currentCategory.name}</span>
           </>
         ) : null}
@@ -96,7 +110,13 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
             </span>
           </h1>
           <p className="mt-1.5 text-sm text-ink-muted">
-            {params.q ? "没有找到想要的？换个关键词，或者少选几个筛选条件。" : "每一件闲置，都在等下一段校园故事。"}
+            {params.q
+              ? "没有找到想要的？换个关键词，或者少选几个筛选条件。"
+              : currentParent
+                ? `${currentParent.name} · 当前共有 ${result.total} 件在售闲置`
+                : currentCategory
+                  ? `${currentCategory.name}大类 · 当前共有 ${result.total} 件在售闲置`
+                  : "每一件闲置，都在等下一段校园故事。"}
           </p>
         </div>
 
@@ -118,6 +138,8 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
           </button>
         </form>
       </div>
+
+      <AiSearchAdvisor initialQuery={params.q ?? ""} />
 
       <div className="mt-7 grid gap-6 lg:grid-cols-[236px_1fr]">
         <aside className="hidden lg:block">
@@ -144,25 +166,61 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
                   全部闲置
                   {!params.category ? <span className="text-xs text-lime">{result.total}</span> : null}
                 </Link>
-                {categories.map((category) => {
-                  const active = params.category === category.slug;
+                {topCategories.map((top) => {
+                  const children = categories.filter((category) => category.parentId === top.id);
+                  const activeTop = activeTopCategoryId === top.id;
+                  const topActive = params.category === top.slug;
                   return (
-                    <Link
-                      key={category.id}
-                      href={hrefWith({ category: category.slug, page: "1" })}
-                      className={cn(
-                        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition",
-                        active ? "bg-forest-800 font-semibold text-paper" : "text-ink-soft hover:bg-forest-50",
-                      )}
-                    >
-                      <span
-                        className="grid h-7 w-7 place-items-center rounded-lg text-forest-900"
-                        style={{ backgroundColor: active ? "rgba(255,255,255,0.14)" : category.color }}
+                    <div key={top.id}>
+                      <Link
+                        href={hrefWith({ category: top.slug, page: "1" })}
+                        className={cn(
+                          "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition",
+                          topActive
+                            ? "bg-forest-800 font-semibold text-paper"
+                            : activeTop
+                              ? "bg-forest-50 font-semibold text-forest-900"
+                              : "text-ink-soft hover:bg-forest-50",
+                        )}
                       >
-                        <CategoryIcon name={category.icon} className="h-3.5 w-3.5" />
-                      </span>
-                      {category.name}
-                    </Link>
+                        <span
+                          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-forest-900"
+                          style={{ backgroundColor: topActive ? "rgba(255,255,255,0.14)" : top.color }}
+                        >
+                          <CategoryIcon name={top.icon} className="h-3.5 w-3.5" />
+                        </span>
+                        {top.name}
+                        {children.length > 0 ? (
+                          <ChevronDown
+                            className={cn(
+                              "ml-auto h-3.5 w-3.5 transition-transform",
+                              activeTop ? "rotate-180 text-forest-600" : "text-ink-muted/50",
+                            )}
+                          />
+                        ) : null}
+                      </Link>
+                      {activeTop && children.length > 0 ? (
+                        <div className="ml-5 mt-1 space-y-0.5 border-l border-forest-900/10 pl-3">
+                          {children.map((child) => {
+                            const active = params.category === child.slug;
+                            return (
+                              <Link
+                                key={child.id}
+                                href={hrefWith({ category: child.slug, page: "1" })}
+                                className={cn(
+                                  "block rounded-lg px-2.5 py-1.5 text-[13px] transition",
+                                  active
+                                    ? "bg-forest-800 font-semibold text-paper"
+                                    : "text-ink-soft hover:bg-forest-50 hover:text-forest-800",
+                                )}
+                              >
+                                {child.name}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                    </div>
                   );
                 })}
               </div>
@@ -232,16 +290,36 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
                       <FilterPill href={hrefWith({ category: undefined, page: "1" })} active={!params.category}>
                         全部
                       </FilterPill>
-                      {categories.map((category) => (
+                      {topCategories.map((top) => (
                         <FilterPill
-                          key={category.id}
-                          href={hrefWith({ category: category.slug, page: "1" })}
-                          active={params.category === category.slug}
+                          key={top.id}
+                          href={hrefWith({ category: top.slug, page: "1" })}
+                          active={params.category === top.slug}
                         >
-                          {category.name}
+                          {top.name}
                         </FilterPill>
                       ))}
                     </div>
+                    {activeTopCategoryId ? (
+                      <div className="mt-2.5 rounded-xl bg-forest-50/70 p-2">
+                        <p className="px-1 text-[11px] font-semibold text-forest-700">
+                          {topCategories.find((item) => item.id === activeTopCategoryId)?.name} · 子分类
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {categories
+                            .filter((category) => category.parentId === activeTopCategoryId)
+                            .map((child) => (
+                              <FilterPill
+                                key={child.id}
+                                href={hrefWith({ category: child.slug, page: "1" })}
+                                active={params.category === child.slug}
+                              >
+                                {child.name}
+                              </FilterPill>
+                            ))}
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                   <div>
                     <p className="text-xs font-bold text-ink">成色</p>
@@ -281,7 +359,10 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
                 <ActiveFilter label={`关键词：${params.q}`} href={hrefWith({ q: undefined, page: "1" })} />
               ) : null}
               {currentCategory ? (
-                <ActiveFilter label={currentCategory.name} href={hrefWith({ category: undefined, page: "1" })} />
+                <ActiveFilter
+                  label={currentParent ? `${currentParent.name} / ${currentCategory.name}` : currentCategory.name}
+                  href={hrefWith({ category: undefined, page: "1" })}
+                />
               ) : null}
               {condition ? (
                 <ActiveFilter label={CONDITION_LABEL[condition] ?? condition} href={hrefWith({ condition: undefined, page: "1" })} />

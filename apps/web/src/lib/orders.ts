@@ -383,6 +383,8 @@ export async function reviewMeetupOrder(
   });
 }
 
+import { getReputationsForUsers } from "./reputation";
+
 export type OrderListDTO = {
   id: string;
   listingId: string;
@@ -405,7 +407,10 @@ export type OrderListDTO = {
   sellerId: string;
   sellerName: string;
   myReviewed: boolean;
+  counterpartId: string;
   counterpartName: string;
+  counterpartRating: number;
+  counterpartReviewCount: number;
   counterpartReview: { rating: number; content: string } | null;
   myReview: { rating: number; content: string } | null;
 };
@@ -430,7 +435,7 @@ export async function getOrdersForUser(userId: string): Promise<OrderListDTO[]> 
   const userIds = Array.from(
     new Set(rows.flatMap((row) => [row.order.buyerId, row.order.sellerId])),
   );
-  const [userRows, reviewRows] = await Promise.all([
+  const [userRows, reviewRows, reputationMap] = await Promise.all([
     db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds)),
     db
       .select({
@@ -442,6 +447,7 @@ export async function getOrdersForUser(userId: string): Promise<OrderListDTO[]> 
       })
       .from(reviews)
       .where(inArray(reviews.orderId, orderIds)),
+    getReputationsForUsers(userIds),
   ]);
   const names = new Map(userRows.map((row) => [row.id, row.name]));
   const userReviewMap = new Map(
@@ -456,6 +462,8 @@ export async function getOrdersForUser(userId: string): Promise<OrderListDTO[]> 
     const counterpartId = role === "buyer" ? order.sellerId : order.buyerId;
     const myReview = userReviewMap.get(order.id);
     const counterpartReview = counterpartReviewMap.get(order.id);
+    const reputation = reputationMap.get(counterpartId);
+    const counterpartRep = role === "buyer" ? reputation?.seller : reputation?.buyer;
     const status = order.status as OrderStatus;
     return {
       id: order.id,
@@ -479,7 +487,10 @@ export async function getOrdersForUser(userId: string): Promise<OrderListDTO[]> 
       sellerId: order.sellerId,
       sellerName: names.get(order.sellerId) ?? "卖家",
       myReviewed: Boolean(myReview),
+      counterpartId,
       counterpartName: names.get(counterpartId) ?? "对方",
+      counterpartRating: counterpartRep?.rating ?? 0,
+      counterpartReviewCount: counterpartRep?.count ?? 0,
       counterpartReview: counterpartReview
         ? { rating: counterpartReview.rating, content: counterpartReview.content ?? "" }
         : null,

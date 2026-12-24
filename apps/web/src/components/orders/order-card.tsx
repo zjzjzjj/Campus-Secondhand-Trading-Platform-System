@@ -134,9 +134,26 @@ export function OrderCard({ order }: { order: OrderListDTO }) {
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span className="font-display text-xl font-extrabold text-forest-900">{formatPrice(order.priceCents)}</span>
                 <span className="text-xs text-ink-muted">·</span>
-                <span className="inline-flex items-center gap-2 text-xs text-ink-muted">
+                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                   <Avatar name={order.counterpartName} size="xs" />
-                  {order.role === "buyer" ? `卖家 ${order.sellerName}` : `买家 ${order.buyerName}`}
+                  <span>
+                    {order.role === "buyer" ? `卖家 ${order.sellerName}` : `买家 ${order.buyerName}`}
+                  </span>
+                  <Link
+                    href={`/community/user/${order.counterpartId}#reviews`}
+                    className="inline-flex items-center gap-1 rounded-full bg-cream/80 px-2 py-0.5 text-[10px] font-medium text-ink-soft transition hover:bg-forest-50 hover:text-forest-800"
+                    title="查看对方信誉与评价"
+                  >
+                    {order.counterpartReviewCount > 0 ? (
+                      <>
+                        <Star className="h-3 w-3 fill-[#e6a817] text-[#e6a817]" />
+                        {order.role === "buyer" ? "卖家" : "买家"}信誉 {order.counterpartRating.toFixed(1)}
+                        <span className="text-ink-muted">({order.counterpartReviewCount})</span>
+                      </>
+                    ) : (
+                      <span className="text-ink-muted">暂无信誉评分</span>
+                    )}
+                  </Link>
                 </span>
               </div>
             </div>
@@ -334,7 +351,16 @@ export function OrderCard({ order }: { order: OrderListDTO }) {
                 </Button>
               ) : (
                 <form onSubmit={submitReview} className="rounded-2xl border border-forest-900/10 bg-cream/70 p-3">
-                  <p className="text-xs font-semibold text-ink">给 {order.counterpartName} 打个分</p>
+                  <p className="text-xs font-semibold text-ink">
+                    给 {order.counterpartName} 打个分
+                    <span className="ml-1.5 font-normal text-ink-muted">
+                      （{order.role === "buyer" ? "卖家" : "买家"}当前信誉{" "}
+                      {order.counterpartReviewCount > 0
+                        ? `${order.counterpartRating.toFixed(1)} 分 · ${order.counterpartReviewCount} 条评价`
+                        : "暂无"}
+                      ）
+                    </span>
+                  </p>
                   <div className="mt-2 flex items-center gap-1">
                     {[1, 2, 3, 4, 5].map((value) => (
                       <button

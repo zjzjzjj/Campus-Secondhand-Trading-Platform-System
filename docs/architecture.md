@@ -48,9 +48,11 @@ flowchart LR
 ## 4. 闲置发布与检索
 
 - 图片经 `POST /api/upload` 上传，服务端校验文件头与大小后由 sharp 旋转、缩放（最长边 1600px）并转为 WebP，存储键为 `listings/YYYY/MM/<uuid>.webp`。`STORAGE_DRIVER=local` 写入本地 `.data/uploads`；`STORAGE_DRIVER=s3` 时通过 MinIO SDK 自动确保 Bucket 存在并写入对象存储。读取统一走 `/api/files/[...key]`，避免暴露物理路径。
-- 发布时由 `@campus/shared` 的 `listingInputSchema` 做完整校验，并使用敏感词表拦截标题与描述。
+- 发布时由 `@campus/shared` 的 `listingInputSchema` 做完整校验，并使用敏感词表拦截标题与描述；服务端进一步校验 `categoryId` 必须指向启用中的叶子分类，发布页以「大类 → 子分类」两级级联选择。
+- **多级分类**：`categories.parentId` 自关联形成 6 个大类 + 36 个子类；`getCategorySubtreeIds` / `getCategoryPath` / `isLeafCategory` 等纯函数位于 `@campus/shared`。列表筛选传入大类 slug 时自动展开子树，面包屑、首页分类入口与后台分类树均按父子层级展示。
 - 搜索基于 MySQL `ngram` 全文索引 `listings_fulltext_idx`，结合分类、成色、校区区域、价格区间过滤；全文结果不足或特殊关键词时使用 `LIKE` 兜底，确保中文短词也可检索。
 - 浏览计数、收藏计数与最近浏览在用户打开详情或点击收藏时更新。
+- **AI 选品助手**：`/listings` 顶部嵌入 `AiSearchAdvisor`，调用 `POST /api/ai/search-advisor`；`lib/ai-search.ts` 将用户自然语言需求交给语言模型解析为摘要、推荐方向、叶子分类 slug、关键词与搜索词，再按分类子树与关键词并行查询在售商品、合并去重最多 8 件；上游失败时由「考研 / 宿舍 / 运动 / 摄影 / 穿搭 / 兴趣」等本地规则兜底。
 
 ## 5. 面交订单状态机与并发控制
 
@@ -72,7 +74,8 @@ stateDiagram-v2
 - **并发预约**：`createMeetupOrder` 在事务内先对商品行执行 `SELECT ... FOR UPDATE`，检查商品状态为 `active` 且没有活跃订单（`pending_seller` / `confirmed`），再创建订单并把商品置为 `reserved`。实测 20 并发请求只有 1 个返回 201，其余 19 个返回 409。
 - **交接码权限**：`meetup_orders.handover_code` 只在卖家确认时生成（6 位数字）。订单 DTO 仅在订单为 `confirmed` 且请求者是买家时返回明文，卖家端接口不返回明文；完成接口只允许卖家调用并核验。
 - **超时回收**：`expireStaleOrders()` 在列表/详情/接口查询前惰性执行，将超时的待确认订单置为 `expired`，已确认订单超过 `max(now, meetupAt) + 24h` 置为 `expired`，并恢复商品为 `active`。
-- **评价与信用**：`reviews` 对 `(order_id, reviewer_id)` 建唯一约束，防止重复评价；订单完成后对卖家执行 `LEAST(credit + 1, 120)`。
+- **评价与信誉**：`reviews` 对 `(order_id, reviewer_id)` 建唯一约束，防止重复评价；`lib/reputation.ts` 通过订单卖家字段判断评价角色，分别汇总「作为卖家收到」与「作为买家收到」的平均分（保留 1 位小数）与评价数。商品卡片、详情、订单卡片、个人中心与用户主页均展示对应角色信誉分和最近评价。订单完成仍对卖家执行 `LEAST(credit + 1, 120)` 信用分累加。
+- **账户余额（演示）**：`users.balance_cents` 保存余额，`balance_transactions` 记录类型、金额、变动后余额与说明；`rechargeWallet` 在事务内对用户行 `SELECT ... FOR UPDATE`，累加余额并写充值流水。`/me/wallet` 提供余额卡、快捷金额与自定义充值、最近 30 条流水；当前仅作界面与数据展示，不与面交订单支付耦合、不产生真实扣款。
 
 ## 6. 实时聊天
 
@@ -92,7 +95,7 @@ stateDiagram-v2
   - 举报驳回、下架商品/隐藏笔记/隐藏评论并结案、下架并封禁卖家/封禁作者；结案后不可重复处理。封禁用户时同时隐藏其全部已发布笔记。
   - 校园圈管理页支持隐藏、恢复与删除笔记，所有操作写入审计日志并通知被隐藏内容的作者。
   - 用户封禁/解封，被封禁用户登录与既有会话立即失效。
-  - 分类新增/启停、公告发布/删除、敏感词新增/删除。
+  - 分类管理：后台按大类分组展示子分类与启停操作；新增表单可选择「作为一级大类」或归属某个大类，服务端校验父级存在并继承其图标、颜色与同级排序。
 - **审计日志**：所有管理员写操作写入 `audit_logs`，后台概览展示最近操作记录。
 
 ## 8. 校园圈内容社区
@@ -133,14 +136,15 @@ stateDiagram-v2
 - **AI 面板**：闲置发布 `AiListingAssistant` 与校园圈 `PostAiWriter` 增加极光内衬、顶边高光、渐变 CTA 与生成中的流动进度条，结果卡片以 `fade-up` 浮现。
 - **无障碍与降级**：所有动效均为装饰性，不改变 DOM 顺序与信息层级；渐变文字保留完整文本内容，导航当前页带 `aria-current="page"`，装饰元素统一 `aria-hidden`。
 
-## 10. AI 发布助手与识图写作
+## 10. AI 助手：发布文案、识图写作与选品推荐
 
-- **统一调用层**：`apps/web/src/lib/zhipu.ts` 封装智谱 Chat Completions 接口，请求体固定携带 `thinking: { type: "disabled" }` 以降低延迟；`callZhipuModel` 对 429 / 5xx / 1305 与超时进行指数式退避重试（默认 5 次，间隔 1.8 / 3.5 / 6 / 9 秒），并把鉴权、限流、超时、网络、响应格式错误转换为 `AppError`；`extractZhipuJson` 兼容模型输出被代码块包裹的情况。
-- **双模型分工**：语言模型默认 `glm-4.7-flash`，用于 `/api/ai/listing-assistant` 的写描述、优化描述与估价，以及识图写作第二阶段的文案创作；视觉模型默认 `glm-4.6v-flash`，在 `callVisionWithFallback` 中先以主模型尝试最多 4 次（间隔 2.5 / 4 / 6 秒），容量、超时或网络失败时回退到 `ZHIPU_VISION_FALLBACK_MODEL`（默认 `glm-4.6v`，最多 2 次），响应返回实际 `visionModel` 与 `visionFallbackUsed`。模型均通过环境变量可配置，便于在免费额度或限流波动时调整。
+- **统一调用层**：`apps/web/src/lib/zhipu.ts` 封装智谱 Chat Completions 接口，请求体固定携带 `thinking: { type: "disabled" }` 以降低延迟；`callZhipuModel` 对 429 / 5xx / 1305 与超时进行指数式退避重试，并把鉴权、限流、超时、网络、响应格式错误转换为 `AppError`；`extractZhipuJson` 兼容模型输出被代码块包裹的情况。
+- **文本与视觉分工**：语言模型通过 `ZHIPU_MODEL` 配置，用于写描述、优化描述、估价、识图写作第二阶段文案与 AI 选品解析；视觉模型通过 `ZHIPU_VISION_MODEL`（及可选回退 `ZHIPU_VISION_FALLBACK_MODEL`）配置，在 `callVisionWithFallback` 中负责识图并使用重试/回退策略。接口响应保留模型字段用于服务端排查，**页面不展示任何模型型号**。
 - **识图写作两阶段管线**：`POST /api/ai/image-writer` 先校验登录、封禁状态与频率限制（每用户 10 分钟 15 次），再读取图片：`/api/files/...` 走 `readStoredFile`，`/demo/...` 读取 `apps/web/public/demo`，统一用 sharp 缩至最长边 1024px、JPEG q82 后转为 data URL。第一阶段视觉模型只输出“图片中可见事实”的结构化 JSON（主体、外观、配件、背景、文字等），第二阶段把事实 JSON、用户补充信息与当前表单字段交给语言模型写成严格 JSON。
-  - `listing` 模式输出标题（4–60 字）、描述（80–400 字）、数据库启用分类 id、成色枚举与成色提醒；提示词要求只描述可见外观，不写“无划痕”“无磨损”等无法仅凭图片确认的绝对保证，并在页面提示按实物核对。
-  - `post` 模式输出标题（8–30 字）、正文（220–380 字、2–4 段、自然段间 `\n\n`）、分类与 2–5 个话题标签；学习、图书馆自习、备考复习与课程攻略优先归类 `study`，非 `market` 分类不允许硬广。文本结果解析失败会再调用一次，仍失败返回 502。
-- **前端交互**：`AiListingAssistant` 在闲置发布页新增“图片识图写作”区块，`PostAiWriter` 在校园圈发布页位于图片卡片与正文卡片之间；按钮在无图时禁用并提示。生成成功后，如果标题与正文/描述均为空则自动回填标题、描述、分类与成色（社区还会清空非闲置分类的关联商品），已有内容时展示结果卡片与“采用生成内容 / 重新生成”，不覆盖用户输入。结果卡展示实际视觉与文案模型、分类/成色标签与话题标签，错误通过 `role="alert"` 展示。
+  - `listing` 模式输出标题（4–60 字）、描述（160–240 字）、**叶子分类** id（服务端只向模型提供 36 个子分类路径，并校验为启用叶子分类）、成色枚举与成色提醒；提示词要求只描述可见外观，不写“无划痕”“无磨损”等无法仅凭图片确认的绝对保证，并在页面提示按实物核对。
+  - `post` 模式输出标题（8–30 字）、正文（220–380 字、2–4 段、自然段间 `\n\n`）、分类与 2–5 个话题标签；学习、图书馆自习、备考复习与课程攻略优先归类 `study`，非 `market` 分类不允许硬广。文本结果解析失败会对同一请求重试一次，仍失败返回 502。
+- **AI 选品助手**：`POST /api/ai/search-advisor` 对登录用户按 userId、游客按 IP 限流（10 分钟 12 次），同 query 缓存 10 分钟；语言模型从 36 个叶子分类路径中选择 1–4 个相关分类并给出关键词与搜索词，`buildAdvisorResult` 按分类与关键词并行查询在售商品、合并去重最多 8 件；模型失败时使用本地规则意图（例如「大三 + 计算机 + 考研」映射考研资料、公共课教材、专业课教材与学习数码）。`AiSearchAdvisor` 组件渲染摘要、推荐方向、分类/搜索跳转与商品卡片，并在首页 Hero 提供入口。
+- **前端交互**：`AiListingAssistant` 在闲置发布页新增“图片识图写作”区块，`PostAiWriter` 在校园圈发布页位于图片卡片与正文卡片之间；按钮在无图时禁用并提示。生成成功后，如果标题与正文/描述均为空则自动回填标题、描述、叶子分类与成色（发布页同步切换大类），社区还会清空非闲置分类的关联商品；已有内容时展示结果卡片与“采用生成内容 / 重新生成”，不覆盖用户输入。结果卡只展示分类/成色标签、话题标签与通用提示，不显示模型型号；错误通过 `role="alert"` 展示。
 - **相关环境变量**：`ZHIPU_API_KEY`、`ZHIPU_BASE_URL`、`ZHIPU_MODEL`、`ZHIPU_VISION_MODEL`、`ZHIPU_VISION_FALLBACK_MODEL`。密钥仅保存在本地 `.env` 或部署环境变量中，示例见 `.env.example` 与 `docker-compose.yml`。
 
 ## 11. 存储与环境变量
@@ -155,8 +159,8 @@ stateDiagram-v2
 | `REDIS_URL` | 可选，启用 Socket.IO Redis Adapter |
 | `STORAGE_DRIVER` / `LOCAL_UPLOAD_DIR` / `S3_*` | 上传存储驱动与参数 |
 | `SMTP_*` | 可选，配置后真实发送验证码邮件 |
-| `ZHIPU_API_KEY` / `ZHIPU_BASE_URL` / `ZHIPU_MODEL` | 智谱 API 密钥、接口地址与语言模型（默认 `glm-4.7-flash`） |
-| `ZHIPU_VISION_MODEL` / `ZHIPU_VISION_FALLBACK_MODEL` | 识图主视觉模型（默认 `glm-4.6v-flash`）与可选回退视觉模型（默认 `glm-4.6v`） |
+| `ZHIPU_API_KEY` / `ZHIPU_BASE_URL` / `ZHIPU_MODEL` | 智谱 API 密钥、接口地址与语言模型（由环境变量配置） |
+| `ZHIPU_VISION_MODEL` / `ZHIPU_VISION_FALLBACK_MODEL` | 识图主视觉模型与可选回退视觉模型（由环境变量配置） |
 
 Web 与 Realtime 启动时通过 `loadRootEnv()` 从 `process.cwd()` 向上查找仓库根目录并加载根 `.env`，容器环境直接使用注入的环境变量。
 

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Heart, LayoutGrid, ListChecks, ShieldCheck } from "lucide-react";
+import { Heart, LayoutGrid, ListChecks, ShieldCheck, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/me", label: "个人概览", icon: LayoutGrid, exact: true },
   { href: "/me/listings", label: "我的闲置", icon: ListChecks },
   { href: "/me/favorites", label: "我的收藏", icon: Heart },
+  { href: "/me/wallet", label: "我的钱包", icon: Wallet },
   { href: "/me/verify", label: "校园认证", icon: ShieldCheck },
 ];
 

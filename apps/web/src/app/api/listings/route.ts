@@ -44,12 +44,12 @@ export async function POST(request: Request) {
     assertImageUrls(input.imageUrls);
 
     const db = getDb();
-    const category = await db
-      .select({ id: categories.id, isActive: categories.isActive })
-      .from(categories)
-      .where(eq(categories.id, input.categoryId))
-      .limit(1);
-    if (!category[0] || !category[0].isActive) throw new AppError("请选择有效的分类", 422);
+    const allCategories = await db
+      .select({ id: categories.id, parentId: categories.parentId, isActive: categories.isActive })
+      .from(categories);
+    const category = allCategories.find((item) => item.id === input.categoryId);
+    const isLeaf = !allCategories.some((item) => item.parentId === input.categoryId);
+    if (!category || !category.isActive || !isLeaf) throw new AppError("请选择具体的子分类，例如「数码电子 / 手机」", 422);
 
     const words = await db.select({ word: sensitiveWords.word }).from(sensitiveWords);
     const matchedWord = containsSensitiveWord(

@@ -50,6 +50,7 @@ export default async function HomePage() {
   const heroItems = latest.items.slice(0, 3).filter((item) => item.imageUrl);
   const featured = latest.items.slice(0, 4);
   const fresh = latest.items.slice(4, 12);
+  const topCategories = categories.filter((category) => category.parentId === null);
 
   return (
     <div className="pb-6">
@@ -126,6 +127,22 @@ export default async function HomePage() {
                   </Link>
                 ))}
               </div>
+
+              <Link
+                href="/listings#ai-advisor"
+                className="group mt-5 flex max-w-xl items-center gap-3 rounded-2xl border border-lime/25 bg-[linear-gradient(110deg,rgba(216,242,139,0.14),rgba(143,227,208,0.08))] px-4 py-3 text-left backdrop-blur-sm transition duration-300 hover:border-lime/55 hover:bg-[linear-gradient(110deg,rgba(216,242,139,0.2),rgba(143,227,208,0.12))]"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lime text-forest-950 shadow-[0_8px_20px_-10px_rgba(216,242,139,0.9)]">
+                  <Sparkles className="h-4.5 w-4.5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-paper">不知道搜什么？试试 AI 选品助手</span>
+                  <span className="mt-0.5 block truncate text-[11px] text-forest-100/65">
+                    输入「我是大三计算机专业的，准备考研」直接获取选品推荐
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-lime transition group-hover:translate-x-1" />
+              </Link>
 
               <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm">
                 <div>
@@ -244,27 +261,32 @@ export default async function HomePage() {
             全部分类 <ChevronRight className="h-4 w-4" />
           </Link>
         </div>
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-          {categories.map((category) => (
-            <Link
-              key={category.id}
-              href={`/listings?category=${category.slug}`}
-              className="group relative flex flex-col items-center overflow-hidden rounded-2xl border border-forest-900/10 bg-paper/80 px-3 py-4 text-center transition duration-300 hover:-translate-y-1 hover:border-forest-700/25 hover:bg-paper hover:shadow-[0_18px_38px_-24px_rgba(21,36,29,0.45)] sm:py-5"
-            >
-              <span
-                className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-forest-400/70 to-transparent opacity-0 transition duration-300 group-hover:opacity-100"
-                aria-hidden
-              />
-              <span
-                className="grid h-12 w-12 place-items-center rounded-2xl text-forest-900 shadow-sm transition duration-300 group-hover:-rotate-3 group-hover:scale-110 group-hover:shadow-[0_10px_20px_-12px_rgba(21,36,29,0.5)]"
-                style={{ backgroundColor: category.color }}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {topCategories.map((category) => {
+            const children = categories.filter((item) => item.parentId === category.id).slice(0, 3);
+            return (
+              <Link
+                key={category.id}
+                href={`/listings?category=${category.slug}`}
+                className="group relative flex flex-col items-center overflow-hidden rounded-2xl border border-forest-900/10 bg-paper/80 px-3 py-4 text-center transition duration-300 hover:-translate-y-1 hover:border-forest-700/25 hover:bg-paper hover:shadow-[0_18px_38px_-24px_rgba(21,36,29,0.45)] sm:py-5"
               >
-                <CategoryIcon name={category.icon} className="h-5 w-5" />
-              </span>
-              <span className="mt-3 text-sm font-semibold text-ink transition group-hover:text-forest-900">{category.name}</span>
-              <span className="mt-1 hidden text-[11px] text-ink-muted transition duration-300 group-hover:text-forest-700 sm:block">去逛逛 →</span>
-            </Link>
-          ))}
+                <span
+                  className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-forest-400/70 to-transparent opacity-0 transition duration-300 group-hover:opacity-100"
+                  aria-hidden
+                />
+                <span
+                  className="grid h-12 w-12 place-items-center rounded-2xl text-forest-900 shadow-sm transition duration-300 group-hover:-rotate-3 group-hover:scale-110 group-hover:shadow-[0_10px_20px_-12px_rgba(21,36,29,0.5)]"
+                  style={{ backgroundColor: category.color }}
+                >
+                  <CategoryIcon name={category.icon} className="h-5 w-5" />
+                </span>
+                <span className="mt-3 text-sm font-semibold text-ink transition group-hover:text-forest-900">{category.name}</span>
+                <span className="mt-1 line-clamp-1 text-[10px] text-ink-muted transition duration-300 group-hover:text-forest-700">
+                  {children.length > 0 ? children.map((item) => item.name).join(" · ") : "去逛逛 →"}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 

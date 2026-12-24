@@ -183,8 +183,24 @@ export const adminUserSchema = z.object({
 
 export const categoryInputSchema = z.object({
   name: z.string().trim().min(2, "分类名至少 2 个字").max(20),
+  parentId: z.preprocess(
+    (value) => (value === "" || value === undefined || value === null ? null : value),
+    z.coerce.number().int().positive("父级分类无效").nullable(),
+  ),
   icon: z.string().trim().max(30).optional().default("Package"),
   color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "颜色需为十六进制色值").optional().default("#E8F0E8"),
+});
+
+export const walletRechargeSchema = z.object({
+  amountYuan: z.coerce
+    .number({ invalid_type_error: "请输入有效充值金额" })
+    .min(1, "最低充值 1 元")
+    .max(5000, "单次最多充值 5000 元")
+    .refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6, "金额最多保留两位小数"),
+});
+
+export const aiSearchAdvisorSchema = z.object({
+  query: z.string().trim().min(2, "说说你想找什么吧").max(120, "描述最多 120 个字"),
 });
 
 export const announcementInputSchema = z.object({

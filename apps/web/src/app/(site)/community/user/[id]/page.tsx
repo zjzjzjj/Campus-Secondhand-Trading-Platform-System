@@ -7,7 +7,8 @@ import { getDb, users as usersTable } from "@campus/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getCommunityUserProfile } from "@/lib/community";
 import { getUserActiveListingCards, type ListingCardData } from "@/lib/listings";
-import { Avatar } from "@/components/ui/avatar";
+import { getReviewsForUser, getUserReputation } from "@/lib/reputation";
+import { Avatar, Stars } from "@/components/ui/avatar";
 import { ButtonLink } from "@/components/ui/button";
 import { FollowButton } from "@/components/community/follow-button";
 import { PostMasonry } from "@/components/community/post-card";
@@ -34,9 +35,17 @@ export default async function CommunityUserPage({
   const viewer = await getCurrentUser();
   const profile = await getCommunityUserProfile(id, viewer?.id);
   if (!profile) notFound();
-  const activeListings = await getUserActiveListingCards(id, viewer?.id);
+  const [activeListings, reputation, reviewList] = await Promise.all([
+    getUserActiveListingCards(id, viewer?.id),
+    getUserReputation(id),
+    getReviewsForUser(id, 12),
+  ]);
 
   const { user } = profile;
+  const reputationCards = [
+    { key: "seller", label: "卖家信誉", hint: "作为卖家收到的面交评价", data: reputation.seller },
+    { key: "buyer", label: "买家信誉", hint: "作为买家收到的面交评价", data: reputation.buyer },
+  ] as const;
 
   return (
     <div className="container-page pt-5 sm:pt-8">
@@ -113,6 +122,45 @@ export default async function CommunityUserPage({
               <span className="font-bold text-ink">{profile.followerCount}</span> 粉丝
             </div>
           </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {reputationCards.map((card) => (
+              <div
+                key={card.key}
+                className="relative overflow-hidden rounded-2xl border border-forest-900/8 bg-[linear-gradient(135deg,rgba(247,244,235,0.9),rgba(255,255,255,0.75))] px-4 py-3.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-ink">{card.label}</p>
+                    <p className="mt-0.5 text-[10px] text-ink-muted">{card.hint}</p>
+                  </div>
+                  <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-medium text-forest-700 ring-1 ring-forest-900/8">
+                    5 分制
+                  </span>
+                </div>
+                {card.data.count > 0 ? (
+                  <div className="mt-2.5 flex items-end justify-between gap-3">
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-display text-2xl font-extrabold text-forest-900">{card.data.rating.toFixed(1)}</span>
+                      <span className="text-[11px] text-ink-muted">/ 5.0</span>
+                    </div>
+                    <div className="text-right">
+                      <Stars value={card.data.rating} />
+                      <p className="mt-1 text-[10px] text-ink-muted">{card.data.count} 条评价</p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs text-ink-muted">还没有收到{card.key === "seller" ? "卖家" : "买家"}评价</p>
+                )}
+                <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-forest-900/8">
+                  <div
+                    className="h-full rounded-full bg-[linear-gradient(90deg,#1f5c42,#9fbf4a)] transition-[width] duration-700"
+                    style={{ width: `${card.data.count > 0 ? Math.max(4, Math.min(100, (card.data.rating / 5) * 100)) : 0}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -168,6 +216,70 @@ export default async function CommunityUserPage({
           </div>
         )}
       </div>
+
+      <section id="reviews" className="mt-9 scroll-mt-24">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl font-extrabold tracking-tight text-ink">交易评价</h2>
+            <p className="mt-1 text-xs text-ink-muted">来自真实面交订单的买卖双方互评，满分 5 分，评价不可修改。</p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-[11px] text-ink-muted">
+            <span className="rounded-full bg-cream/70 px-2.5 py-1">
+              卖家信誉 {reputation.seller.count > 0 ? `${reputation.seller.rating.toFixed(1)}（${reputation.seller.count}）` : "暂无"}
+            </span>
+            <span className="rounded-full bg-cream/70 px-2.5 py-1">
+              买家信誉 {reputation.buyer.count > 0 ? `${reputation.buyer.rating.toFixed(1)}（${reputation.buyer.count}）` : "暂无"}
+            </span>
+          </div>
+        </div>
+
+        {reviewList.length > 0 ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {reviewList.map((review) => (
+              <article key={review.id} className="rounded-2xl border border-forest-900/10 bg-paper p-4 shadow-soft">
+                <div className="flex items-center gap-2.5">
+                  <Avatar name={review.reviewerName} src={review.reviewerAvatar} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-semibold text-ink">{review.reviewerName}</span>
+                      <span className="shrink-0 rounded-full bg-forest-50 px-2 py-0.5 text-[10px] font-medium text-forest-700">
+                        {review.role === "seller" ? "评价卖家" : "评价买家"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[10px] text-ink-muted">
+                      {review.listingTitle} · {new Date(review.createdAt).toLocaleDateString("zh-CN")}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="inline-flex items-center gap-1 text-xs font-bold text-[#b7790a]">
+                      ★ {review.rating.toFixed(1)}
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-ink-muted">满分 5 分</p>
+                  </div>
+                </div>
+                {review.content ? (
+                  <p className="mt-3 text-sm leading-6 text-ink-soft">{review.content}</p>
+                ) : (
+                  <p className="mt-3 text-xs italic text-ink-muted">这位同学只打了分，没有留下文字评价。</p>
+                )}
+                <div className="mt-3 border-t border-forest-900/6 pt-2.5">
+                  <Link
+                    href={`/listings/${review.listingId}`}
+                    className="text-[11px] font-medium text-forest-700 transition hover:text-forest-900"
+                  >
+                    查看对应闲置 →
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="surface px-6 py-10 text-center">
+            <p className="font-display text-base font-bold text-ink">还没有交易评价</p>
+            <p className="mt-1.5 text-xs text-ink-muted">完成一次面交后，买卖双方可以互相打 1–5 分并留下评价。</p>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

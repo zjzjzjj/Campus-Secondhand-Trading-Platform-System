@@ -41,6 +41,8 @@
 
 `listingInputSchema` 关键字段：`title`（4–60 字）、`description`（10–2000 字）、`categoryId`、`priceYuan`、`originalPriceYuan?`、`condition`（`new/like_new/good/fair`）、`campusArea`、`meetupSpot`、`isNegotiable?`、`imageUrls`（1–6 张）、`status?`（`draft/active`）。
 
+`categoryId` 必须是启用中的叶子分类（即没有子分类的分类，例如「数码电子 / 手机」id 11），传入大类 id 会返回 422。`GET /api/listings?category=<slug>` 支持顶层大类 slug，会自动按分类子树筛选全部子类商品。
+
 `PATCH /api/listings/[id]` 支持 `action` 取值 `publish`（草稿上架）、`delist`（下架）、`restore`（恢复）与 `delete_draft`（删除草稿）；不带 `action` 时按完整表单编辑。商品详情页 `/listings/[id]` 由 Server Component 直接查询数据库并渲染，登录用户访问时记录浏览；收藏状态也由详情页数据提供。
 
 ## 收藏与浏览
@@ -112,7 +114,7 @@
 | DELETE | `/api/admin/community/[id]` | 彻底删除笔记，写入审计日志 | — |
 | POST | `/api/admin/reports/[id]` | 处理举报；`takedown` 对商品下架、对笔记/评论隐藏，`ban` 封禁相关作者并隐藏其全部笔记 | `{ action: "dismiss" \| "takedown" \| "ban", note? }` |
 | POST | `/api/admin/users/[id]` | 封禁或解封用户 | `{ action: "ban" \| "unban", note? }` |
-| POST | `/api/admin/categories` | 新增分类 | `{ name, icon?, color? }` |
+| POST | `/api/admin/categories` | 新增分类或子分类 | `{ name, icon?, color?, parentId? }`；`parentId` 为 `null` 时创建大类，传入大类 id 时创建子分类并继承图标与颜色，按同级计算排序 |
 | PATCH | `/api/admin/categories/[id]` | 启用/停用分类 | `{ isActive: boolean }` |
 | POST | `/api/admin/announcements` | 发布公告 | `{ title, content }` |
 | DELETE | `/api/admin/announcements/[id]` | 删除公告 | — |
@@ -125,15 +127,27 @@
 
 | 方法 | 路径 | 权限 | 说明 | 请求体 |
 | --- | --- | --- | --- | --- |
-| POST | `/api/ai/listing-assistant` | 登录（发布页需已认证） | 调用智谱 `GLM-4.7-Flash` 生成/优化商品描述或估算价格；同一用户 10 分钟最多 30 次 | `{ action, title?, description?, categoryName?, condition?, priceYuan?, originalPriceYuan?, campusArea?, extraPrompt? }` |
-| POST | `/api/ai/image-writer` | 登录 | 先调用 `GLM-4.6V-Flash` 识图，再由 `GLM-4.7-Flash` 写成闲置文案或校园圈笔记；同一用户 10 分钟最多 15 次 | `{ mode, imageUrls, title?, description?, categoryName?, condition?, priceYuan?, originalPriceYuan?, campusArea?, extraPrompt? }` |
+| POST | `/api/ai/listing-assistant` | 登录（发布页需已认证） | 调用智谱开放平台语言模型生成/优化商品描述或估算价格；同一用户 10 分钟最多 30 次 | `{ action, title?, description?, categoryName?, condition?, priceYuan?, originalPriceYuan?, campusArea?, extraPrompt? }` |
+| POST | `/api/ai/image-writer` | 登录 | 先调用视觉模型识图，再由语言模型写成闲置文案或校园圈笔记；同一用户 10 分钟最多 15 次 | `{ mode, imageUrls, title?, description?, categoryName?, condition?, priceYuan?, originalPriceYuan?, campusArea?, extraPrompt? }` |
+| POST | `/api/ai/search-advisor` | 登录或游客（登录按用户、游客按 IP） | AI 选品助手：根据自然语言身份与目标推荐品类、搜索词和最多 8 件在售商品；同一主体 10 分钟最多 12 次，相同 query 缓存 10 分钟，模型失败时由本地规则兜底 | `{ query }`（2–120 字） |
 
 - `action` 取值：`generate`（写描述）、`optimize`（优化已有描述，要求描述至少 10 字）、`estimate`（估价）。
 - 写描述/优化描述返回 `{ action, description }`；估价返回 `{ action, minPrice, maxPrice, suggestedPrice, reason }`，价格均为人民币整数元且 `suggestedPrice` 落在区间内。
 - `mode` 取 `listing`（闲置文案）或 `post`（校园圈笔记）；`imageUrls` 为 1–4 张站内图片（`/api/files/...` 或 `/demo/...`），服务端用 sharp 压缩到最长边 1024px 的 JPEG 后发送给视觉模型。
-  - `listing` 返回 `{ mode, title, description, categoryId, categoryName, condition, conditionNote, visionSummary, visionModel, visionFallbackUsed, textModel }`；标题 4–60 字，描述 80–400 字，分类 id 必须属于数据库启用分类，成色为 `new / like_new / good / fair`；不写“无划痕”“无磨损”等仅凭图片无法确认的绝对保证。
-  - `post` 返回 `{ mode, title, content, category, categoryLabel, topics, visionSummary, visionModel, visionFallbackUsed, textModel }`；标题 8–30 字，正文 220–380 字、2–4 段，分类为 `study / work / daily / social / market`，学习、图书馆自习、备考与课程攻略优先 `study`。
-- 服务端从根 `.env` 读取 `ZHIPU_API_KEY`、`ZHIPU_BASE_URL`（默认 `https://open.bigmodel.cn/api/paas/v4`）、`ZHIPU_MODEL`（默认 `glm-4.7-flash`）、`ZHIPU_VISION_MODEL`（默认 `glm-4.6v-flash`）与 `ZHIPU_VISION_FALLBACK_MODEL`（默认 `glm-4.6v`，可选）；API Key 不会下发到浏览器。
+  - `listing` 返回 `{ mode, title, description, categoryId, categoryName, condition, conditionNote, visionSummary, ... }`；标题 4–60 字，描述 160–240 字，分类 id 必须是数据库启用中的叶子分类，成色为 `new / like_new / good / fair`；不写“无划痕”“无磨损”等仅凭图片无法确认的绝对保证。模型字段返回给调用方但不展示在页面上。
+  - `post` 返回 `{ mode, title, content, category, topic, tips, ... }`，正文按段落自动分段。
+
+`POST /api/ai/search-advisor` 返回 `{ summary, recommendations, categoryLinks: [{ name, slug, href }], suggestedQueries: [{ label, href }], items, moreHref }`；其中 `items` 为 8 条商品卡片数据（最多 4 个子类/关键词并行查询后合并去重）。示例：`{"query":"我是大三计算机专业的，准备考研"}`。
+
+## 账户余额（演示）
+
+| 方法 | 路径 | 权限 | 说明 | 请求体 |
+| --- | --- | --- | --- | --- |
+| POST | `/api/wallet/recharge` | 登录，未封禁 | 演示充值：事务内锁定用户行、累加 `users.balance_cents` 并写入 `balance_transactions` 流水；同一用户 10 分钟最多 20 次 | `{ amountYuan }`（1–5000 元，最多两位小数） |
+
+返回 `{ balanceCents, transaction: { id, type, amountCents, balanceAfterCents, description, createdAt } }`。余额仅作展示与演示用途，不会对现有面交订单扣款，也不接入真实支付。
+  - `post` 返回 `{ mode, title, content, category, categoryLabel, topics, visionSummary, ... }`；标题 8–30 字，正文 220–380 字、2–4 段，分类为 `study / work / daily / social / market`，学习、图书馆自习、备考与课程攻略优先 `study`。模型字段仅供排查，前端不展示。
+- 服务端从根 `.env` 读取 `ZHIPU_API_KEY`、`ZHIPU_BASE_URL`（默认 `https://open.bigmodel.cn/api/paas/v4`）、`ZHIPU_MODEL`、`ZHIPU_VISION_MODEL` 与 `ZHIPU_VISION_FALLBACK_MODEL`；API Key 不会下发到浏览器。
 - 上游限流或 5xx 会自动退避重试：语言模型最多 5 次尝试（间隔 1.8 / 3.5 / 6 / 9 秒），视觉模型主模型最多 4 次（间隔 2.5 / 4 / 6 秒）；主视觉模型因容量、超时或网络失败不可用时，会尝试回退模型并在响应中返回实际 `visionModel` 与 `visionFallbackUsed`。鉴权或参数错误不重试。未配置 Key 返回 503，上游繁忙返回 429，文本结果解析失败会重试一次后返回 502。
 
 ## 实时服务内部接口

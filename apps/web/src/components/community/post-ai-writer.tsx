@@ -115,11 +115,7 @@ export function PostAiWriter({
               <p className="mt-0.5 text-[11px] text-paper/60">看图写标题 · 推荐分类 · 生成优质正文</p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium tracking-wide text-paper/80">
-            <span className="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden />
-            GLM-4.6V-Flash × GLM-4.7-Flash
-          </span>
-        </div>
+          </div>
 
         <p className="mt-3.5 text-xs leading-5 text-paper/70">
           上传分享图片后，视觉模型先看懂画面细节，语言模型再按校园圈风格生成有画面感、有信息量的标题、分类与分段正文；可补充想分享的主题，生成后自动填入表单，也可继续修改。
@@ -176,7 +172,7 @@ export function PostAiWriter({
           <div className="mt-4 animate-fade-up rounded-2xl border border-forest-900/10 bg-[#fffdf8] p-4 text-ink shadow-[0_14px_36px_-24px_rgba(16,32,25,0.55)]" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] font-medium text-ink-muted">
-                {result.visionFallbackUsed ? "AI 生成结果（已自动匹配可用视觉模型）" : "AI 生成结果"}
+                AI 生成结果
               </p>
               <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold", categoryToneClass(result.category))}>
                 <CommunityCategoryIcon category={result.category} className="h-3 w-3" />
@@ -224,7 +220,7 @@ export function PostAiWriter({
               </button>
             </div>
             <p className="mt-2.5 text-[10px] text-ink-muted">
-              视觉 {result.visionModel}（{result.visionFallbackUsed ? "高峰回退" : "默认"}）· 文案 {result.textModel}；发布前请核对图片与文字是否一致。
+              AI 生成内容仅供参考，发布前请核对图片细节与文字描述，确保真实。
             </p>
           </div>
         ) : null}

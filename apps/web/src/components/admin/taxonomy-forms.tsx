@@ -37,10 +37,15 @@ function useCreate(endpoint: string, buildPayload: (...args: any[]) => unknown, 
   return { submit, loading, error };
 }
 
-export function CategoryForm() {
+export function CategoryForm({ parents = [] }: { parents?: { id: number; name: string }[] }) {
   const [name, setName] = useState("");
   const [color, setColor] = useState("#E6F2E2");
-  const { submit, loading, error } = useCreate("/api/admin/categories", () => ({ name, icon: "Package", color }), "分类已添加");
+  const [parentId, setParentId] = useState<string>(parents[0] ? String(parents[0].id) : "");
+  const { submit, loading, error } = useCreate(
+    "/api/admin/categories",
+    () => ({ name, icon: "Package", color, parentId: parentId === "" ? null : Number(parentId) }),
+    "分类已添加",
+  );
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (await submit()) setName("");
@@ -48,8 +53,19 @@ export function CategoryForm() {
   return (
     <form onSubmit={onSubmit} className="mt-4 rounded-2xl border border-forest-900/10 bg-cream/50 p-3.5">
       <p className="text-xs font-semibold text-ink">新增分类</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Input required value={name} onChange={(event) => setName(event.target.value)} placeholder="分类名称" maxLength={20} className="h-9 min-w-32 flex-1 text-xs" />
+      <div className="mt-2 grid gap-2 sm:grid-cols-[130px_minmax(0,1fr)_44px_auto] sm:items-center">
+        <select
+          value={parentId}
+          onChange={(event) => setParentId(event.target.value)}
+          aria-label="所属大类"
+          className="h-9 rounded-lg border border-forest-900/15 bg-paper px-2 text-xs text-ink outline-none focus:border-forest-500"
+        >
+          <option value="">作为一级大类</option>
+          {parents.map((parent) => (
+            <option key={parent.id} value={parent.id}>归属：{parent.name}</option>
+          ))}
+        </select>
+        <Input required value={name} onChange={(event) => setName(event.target.value)} placeholder="分类名称" maxLength={20} className="h-9 min-w-28 text-xs" />
         <input type="color" value={color} onChange={(event) => setColor(event.target.value)} aria-label="分类颜色" className="h-9 w-10 cursor-pointer rounded-lg border border-forest-900/10 bg-paper p-1" />
         <Button type="submit" size="sm" loading={loading}><Plus className="h-3.5 w-3.5" /> 添加</Button>
       </div>

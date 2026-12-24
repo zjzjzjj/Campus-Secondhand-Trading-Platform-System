@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import {
   announcements,
   auditLogs,
+  balanceTransactions,
   campusVerifications,
   categories,
   closeDb,
@@ -29,8 +30,26 @@ import {
   users,
   verificationCodes,
 } from "./index";
+import {
+  catalogCategories,
+  catalogHistoricalListings,
+  catalogHistoricalOrders,
+  catalogListings,
+  catalogSellers,
+} from "./catalog-data";
 
 const DAY = 24 * 60 * 60 * 1000;
+
+// 旧 30 条演示商品映射到多级分类的叶子分类
+const legacyCategoryMap: Record<string, number> = {
+  l_01: 12, l_02: 14, l_03: 15, l_04: 16, l_05: 15, l_06: 17,
+  l_07: 22, l_08: 25, l_09: 21, l_10: 23,
+  l_11: 31, l_12: 31, l_13: 33, l_14: 31, l_15: 32,
+  l_16: 43, l_17: 42, l_18: 41, l_19: 44,
+  l_20: 53, l_21: 53, l_22: 54,
+  l_23: 61, l_24: 45, l_25: 65,
+  l_26: 65, l_27: 12, l_28: 23, l_29: 15, l_30: 35,
+};
 const HOUR = 60 * 60 * 1000;
 
 function daysAgo(days: number, hourOffset = 0) {
@@ -468,7 +487,7 @@ async function main() {
     "audit_logs", "sensitive_words", "announcements", "notifications", "reports", "reviews",
     "post_comments", "post_favorites", "post_likes", "post_images", "posts", "user_follows",
     "meetup_orders", "messages", "conversations", "recent_views", "favorites", "listing_images",
-    "listings", "categories", "campus_verifications", "sessions", "verification_codes", "users",
+    "listings", "categories", "balance_transactions", "campus_verifications", "sessions", "verification_codes", "users",
   ];
   for (const table of tables) {
     await pool.query(`TRUNCATE TABLE \`${table}\``);
@@ -478,21 +497,45 @@ async function main() {
   const passwordHash = await bcrypt.hash("Demo123456!", 10);
 
   await db.insert(users).values([
-    { id: "u_buyer", email: "buyer@demo.edu.cn", passwordHash, name: "林小满", role: "student", school: "青禾大学", studentNo: "2023010208", campusArea: "东校区", bio: "大三新闻系，喜欢淘旧书和胶片相机。", verificationStatus: "verified", creditScore: 102 },
-    { id: "u_seller", email: "seller@demo.edu.cn", passwordHash, name: "陈予安", role: "student", school: "青禾大学", studentNo: "2022030116", campusArea: "西校区", bio: "即将毕业的工科生，出清宿舍好物，都可当面验货。", verificationStatus: "verified", creditScore: 105 },
-    { id: "u_chen", email: "chen@demo.edu.cn", passwordHash, name: "沈清和", role: "student", school: "青禾大学", studentNo: "2024010312", campusArea: "东校区", bio: "爱折腾数码产品，换设备频率有点高。", verificationStatus: "verified", creditScore: 101 },
-    { id: "u_tang", email: "tang@demo.edu.cn", passwordHash, name: "唐可", role: "student", school: "青禾大学", studentNo: "2023080419", campusArea: "北校区", bio: "设计学院研究生，偶尔出一些运动和穿搭闲置。", verificationStatus: "verified", creditScore: 103 },
-    { id: "u_pending", email: "pending@demo.edu.cn", passwordHash, name: "周知夏", role: "student", school: "青禾大学", studentNo: "2025020703", campusArea: "东校区", bio: "刚入学，正在完成校园认证。", verificationStatus: "pending", creditScore: 100 },
-    { id: "u_admin", email: "admin@demo.edu.cn", passwordHash, name: "集市管理员", role: "admin", school: "青禾大学", campusArea: "东校区", bio: "维护校园交易秩序。", verificationStatus: "verified", creditScore: 100 },
+    { id: "u_buyer", email: "buyer@demo.edu.cn", passwordHash, name: "林小满", role: "student", school: "青禾大学", studentNo: "2023010208", campusArea: "东校区", bio: "大三新闻系，喜欢淘旧书和胶片相机。", verificationStatus: "verified", creditScore: 102, balanceCents: 52000 },
+    { id: "u_seller", email: "seller@demo.edu.cn", passwordHash, name: "陈予安", role: "student", school: "青禾大学", studentNo: "2022030116", campusArea: "西校区", bio: "即将毕业的工科生，出清宿舍好物，都可当面验货。", verificationStatus: "verified", creditScore: 105, balanceCents: 128000 },
+    { id: "u_chen", email: "chen@demo.edu.cn", passwordHash, name: "沈清和", role: "student", school: "青禾大学", studentNo: "2024010312", campusArea: "东校区", bio: "爱折腾数码产品，换设备频率有点高。", verificationStatus: "verified", creditScore: 101, balanceCents: 38600 },
+    { id: "u_tang", email: "tang@demo.edu.cn", passwordHash, name: "唐可", role: "student", school: "青禾大学", studentNo: "2023080419", campusArea: "北校区", bio: "设计学院研究生，偶尔出一些运动和穿搭闲置。", verificationStatus: "verified", creditScore: 103, balanceCents: 16800 },
+    { id: "u_pending", email: "pending@demo.edu.cn", passwordHash, name: "周知夏", role: "student", school: "青禾大学", studentNo: "2025020703", campusArea: "东校区", bio: "刚入学，正在完成校园认证。", verificationStatus: "pending", creditScore: 100, balanceCents: 0 },
+    { id: "u_admin", email: "admin@demo.edu.cn", passwordHash, name: "集市管理员", role: "admin", school: "青禾大学", campusArea: "东校区", bio: "维护校园交易秩序。", verificationStatus: "verified", creditScore: 100, balanceCents: 0 },
+    ...catalogSellers.map((seller, index) => ({
+      id: seller.id,
+      email: seller.email,
+      passwordHash,
+      name: seller.name,
+      role: "student" as const,
+      school: "青禾大学",
+      studentNo: `2022${String(1000 + index).padStart(6, "0")}`,
+      campusArea: seller.campusArea,
+      bio: seller.bio,
+      verificationStatus: "verified" as const,
+      creditScore: 102 + (index % 5),
+      balanceCents: seller.balanceCents,
+    })),
   ]);
 
   await db.insert(categories).values([
-    { id: 1, name: "数码电子", slug: "digital", icon: "Smartphone", color: "#DCEBFF", sortOrder: 1 },
-    { id: 2, name: "教材书籍", slug: "books", icon: "BookOpen", color: "#FFEFD6", sortOrder: 2 },
-    { id: 3, name: "生活日用", slug: "daily", icon: "Lamp", color: "#E6F2E2", sortOrder: 3 },
-    { id: 4, name: "运动户外", slug: "sports", icon: "Bike", color: "#DDF3EF", sortOrder: 4 },
-    { id: 5, name: "美妆穿搭", slug: "fashion", icon: "Shirt", color: "#FBE5EC", sortOrder: 5 },
-    { id: 6, name: "票券其他", slug: "others", icon: "Ticket", color: "#ECE8FF", sortOrder: 6 },
+    { id: 1, name: "数码电子", slug: "digital", icon: "Smartphone", color: "#DCEBFF", sortOrder: 1, parentId: null },
+    { id: 2, name: "教材书籍", slug: "books", icon: "BookOpen", color: "#FFEFD6", sortOrder: 2, parentId: null },
+    { id: 3, name: "生活日用", slug: "daily", icon: "Lamp", color: "#E6F2E2", sortOrder: 3, parentId: null },
+    { id: 4, name: "运动户外", slug: "sports", icon: "Bike", color: "#DDF3EF", sortOrder: 4, parentId: null },
+    { id: 5, name: "美妆穿搭", slug: "fashion", icon: "Shirt", color: "#FBE5EC", sortOrder: 5, parentId: null },
+    { id: 6, name: "票券其他", slug: "others", icon: "Ticket", color: "#ECE8FF", sortOrder: 6, parentId: null },
+    ...catalogCategories,
+  ]);
+
+  await db.insert(balanceTransactions).values([
+    { id: "bt_buyer_gift", userId: "u_buyer", type: "gift", amountCents: 2000, balanceAfterCents: 2000, description: "新人礼金", createdAt: daysAgo(20) },
+    { id: "bt_buyer_recharge", userId: "u_buyer", type: "recharge", amountCents: 50000, balanceAfterCents: 52000, description: "演示充值", createdAt: daysAgo(6) },
+    { id: "bt_seller_recharge", userId: "u_seller", type: "recharge", amountCents: 128000, balanceAfterCents: 128000, description: "演示充值", createdAt: daysAgo(10) },
+    { id: "bt_chen_recharge", userId: "u_chen", type: "recharge", amountCents: 38600, balanceAfterCents: 38600, description: "演示充值", createdAt: daysAgo(8) },
+    { id: "bt_tang_gift", userId: "u_tang", type: "gift", amountCents: 6800, balanceAfterCents: 6800, description: "校园活动礼金", createdAt: daysAgo(12) },
+    { id: "bt_tang_recharge", userId: "u_tang", type: "recharge", amountCents: 10000, balanceAfterCents: 16800, description: "演示充值", createdAt: daysAgo(4) },
   ]);
 
   await db.insert(campusVerifications).values([
@@ -507,7 +550,7 @@ async function main() {
     await db.insert(listings).values({
       id: item.id,
       sellerId: item.sellerId,
-      categoryId: item.categoryId,
+      categoryId: legacyCategoryMap[item.id] ?? item.categoryId,
       title: item.title,
       description: item.description,
       priceCents: item.price * 100,
@@ -531,6 +574,75 @@ async function main() {
       sortOrder: 0,
     });
   }
+
+  const insertListingsInChunks = async <T>(rows: T[], insert: (chunk: T[]) => Promise<unknown>) => {
+    for (let i = 0; i < rows.length; i += 80) await insert(rows.slice(i, i + 80));
+  };
+
+  const catalogListingRows = catalogListings.map((item) => {
+    const createdAt = daysAgo(item.days, item.hours);
+    return {
+      id: item.id,
+      sellerId: item.sellerId,
+      categoryId: item.categoryId,
+      title: item.title,
+      description: item.description,
+      priceCents: item.priceCents,
+      originalPriceCents: item.originalPriceCents,
+      condition: item.condition,
+      campusArea: item.campusArea,
+      meetupSpot: item.meetupSpot,
+      status: "active" as const,
+      viewCount: item.views,
+      favoriteCount: item.favorites,
+      isNegotiable: true,
+      publishedAt: createdAt,
+      soldAt: null,
+      createdAt,
+      updatedAt: createdAt,
+    };
+  });
+  await insertListingsInChunks(catalogListingRows, (chunk) => db.insert(listings).values(chunk));
+  const catalogImageRows = catalogListings.map((item) => ({
+    id: `img_${item.id}`,
+    listingId: item.id,
+    url: item.imageUrl,
+    sortOrder: 0,
+  }));
+  await insertListingsInChunks(catalogImageRows, (chunk) => db.insert(listingImages).values(chunk));
+
+  const historyListingRows = catalogHistoricalListings.map((item) => {
+    const createdAt = daysAgo(item.days);
+    return {
+      id: item.id,
+      sellerId: item.sellerId,
+      categoryId: item.categoryId,
+      title: item.title,
+      description: item.description,
+      priceCents: item.priceCents,
+      originalPriceCents: item.originalPriceCents,
+      condition: item.condition,
+      campusArea: item.campusArea,
+      meetupSpot: item.meetupSpot,
+      status: "sold" as const,
+      viewCount: 50 + item.days,
+      favoriteCount: 3,
+      isNegotiable: true,
+      publishedAt: createdAt,
+      soldAt: createdAt,
+      createdAt,
+      updatedAt: createdAt,
+    };
+  });
+  await db.insert(listings).values(historyListingRows);
+  await db.insert(listingImages).values(
+    catalogHistoricalListings.map((item) => ({
+      id: `img_${item.id}`,
+      listingId: item.id,
+      url: item.imageUrl,
+      sortOrder: 0,
+    })),
+  );
 
   const tomorrow = new Date(Date.now() + DAY);
   tomorrow.setHours(15, 0, 0, 0);
@@ -560,6 +672,38 @@ async function main() {
     { id: "rv_1", orderId: "o_completed", reviewerId: "u_buyer", revieweeId: "u_seller", rating: 5, content: "书很新，还附了整理好的笔记，交易很愉快。", createdAt: daysAgo(2) },
     { id: "rv_2", orderId: "o_completed", reviewerId: "u_seller", revieweeId: "u_buyer", rating: 5, content: "准时到场，沟通顺畅。", createdAt: daysAgo(2) },
   ]);
+
+  await db.insert(meetupOrders).values(
+    catalogHistoricalOrders.map((order) => ({
+      id: order.id,
+      listingId: order.listingId,
+      buyerId: order.buyerId,
+      sellerId: order.sellerId,
+      status: "completed" as const,
+      meetupAt: new Date(order.meetupAt),
+      meetupSpot: order.meetupSpot,
+      note: order.note,
+      handoverCode: order.handoverCode,
+      expiresAt: new Date(order.expiresAt),
+      confirmedAt: new Date(order.confirmedAt),
+      completedAt: new Date(order.completedAt),
+      createdAt: new Date(order.createdAt),
+      updatedAt: new Date(order.updatedAt),
+    })),
+  );
+  await db.insert(reviews).values(
+    catalogHistoricalOrders.flatMap((order) =>
+      order.reviews.map((review) => ({
+        id: review.id,
+        orderId: order.id,
+        reviewerId: review.reviewerId,
+        revieweeId: review.revieweeId,
+        rating: review.rating,
+        content: review.content,
+        createdAt: new Date(review.createdAt),
+      })),
+    ),
+  );
 
   const conversationRows = [
     { id: "c_1", listingId: "l_01", buyerId: "u_buyer", sellerId: "u_chen", lastMessageAt: hoursFromNow(-3), lastMessagePreview: "好的，我今晚看看时间，方便的话约图书馆一楼？", buyerUnread: 0, sellerUnread: 1, createdAt: daysAgo(0, 7) },
@@ -692,7 +836,7 @@ async function main() {
   await db.delete(verificationCodes);
   await db.delete(sessions);
 
-  console.log(`种子数据完成：${listingsData.length} 件闲置、${postsData.length} 条校园圈笔记、6 个演示账号，统一密码 Demo123456!`);
+  console.log(`种子数据完成：${listingsData.length + catalogListings.length + catalogHistoricalListings.length} 件闲置（含 ${catalogListings.length} 件商品目录）、${catalogCategories.length + 6} 个分类、${postsData.length} 条校园圈笔记、${6 + catalogSellers.length} 个演示账号，统一密码 Demo123456!`);
   await closeDb();
   process.exit(0);
 }

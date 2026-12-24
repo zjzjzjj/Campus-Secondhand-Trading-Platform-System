@@ -15,6 +15,13 @@
       "when": 1798104412584,
       "tag": "0001_community",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1798125918531,
+      "tag": "0002_catalog_wallet",
+      "breakpoints": true
     }
   ]
 }

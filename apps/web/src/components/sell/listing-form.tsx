@@ -55,9 +55,15 @@ export function ListingForm({
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isEdit = Boolean(initial);
+  const topCategories = useMemo(() => categories.filter((category) => category.parentId === null), [categories]);
+  const subCategories = useMemo(() => categories.filter((category) => category.parentId !== null), [categories]);
+  const initialLeaf = initial ? categories.find((category) => category.id === initial.categoryId) : undefined;
+  const defaultTop = topCategories[0];
+  const defaultSub = subCategories.find((category) => category.parentId === defaultTop?.id) ?? subCategories[0];
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [categoryId, setCategoryId] = useState<number>(initial?.categoryId ?? categories[0]?.id ?? 1);
+  const [topCategoryId, setTopCategoryId] = useState<number>(initialLeaf?.parentId ?? defaultTop?.id ?? 1);
+  const [categoryId, setCategoryId] = useState<number>(initialLeaf?.id ?? defaultSub?.id ?? 1);
   const [price, setPrice] = useState(initial ? String(initial.priceCents / 100) : "");
   const [originalPrice, setOriginalPrice] = useState(
     initial?.originalPriceCents ? String(initial.originalPriceCents / 100) : "",
@@ -71,11 +77,28 @@ export function ListingForm({
   const [loading, setLoading] = useState<"publish" | "draft" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const availableSubs = useMemo(
+    () => subCategories.filter((category) => category.parentId === topCategoryId),
+    [subCategories, topCategoryId],
+  );
   const selectedCategory = useMemo(
     () => categories.find((category) => category.id === Number(categoryId)),
     [categories, categoryId],
   );
   const previewPrice = Number(price) > 0 ? yuan(Math.round(Number(price) * 100)) : "¥ --";
+
+  function selectTopCategory(nextTopId: number) {
+    setTopCategoryId(nextTopId);
+    const firstSub = subCategories.find((category) => category.parentId === nextTopId);
+    if (firstSub) setCategoryId(firstSub.id);
+  }
+
+  function applyCategoryId(nextCategoryId: number) {
+    const matched = categories.find((category) => category.id === nextCategoryId);
+    if (!matched) return;
+    setCategoryId(matched.id);
+    if (matched.parentId) setTopCategoryId(matched.parentId);
+  }
 
   async function onFilesSelected(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -152,6 +175,10 @@ export function ListingForm({
     }
     if (price === "" || Number.isNaN(Number(price)) || Number(price) < 0) {
       setError("请输入正确的价格");
+      return;
+    }
+    if (subCategories.length > 0 && (!selectedCategory || selectedCategory.parentId === null)) {
+      setError("请选择具体的子分类，例如「数码电子 / 手机」");
       return;
     }
     setLoading(status === "active" ? "publish" : "draft");
@@ -282,7 +309,7 @@ export function ListingForm({
           images={images}
           onApplyTitle={setTitle}
           onApplyDescription={setDescription}
-          onApplyCategoryId={setCategoryId}
+          onApplyCategoryId={applyCategoryId}
           onApplyCondition={setCondition}
           onApplyPrice={setPrice}
         />
@@ -290,10 +317,21 @@ export function ListingForm({
         <section className="surface p-5 sm:p-6">
           <h2 className="font-display text-base font-bold text-ink">价格与描述</h2>
           <div className="mt-4 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="分类" required>
-                <Select value={categoryId} onChange={(event) => setCategoryId(Number(event.target.value))}>
-                  {categories.map((category) => (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="大类" required>
+                <Select value={topCategoryId} onChange={(event) => selectTopCategory(Number(event.target.value))}>
+                  {topCategories.map((category) => (
+                    <option key={category.id} value={category.id}>{category.name}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="子分类" required>
+                <Select
+                  value={categoryId}
+                  onChange={(event) => setCategoryId(Number(event.target.value))}
+                  aria-label="子分类"
+                >
+                  {availableSubs.map((category) => (
                     <option key={category.id} value={category.id}>{category.name}</option>
                   ))}
                 </Select>

@@ -221,11 +221,7 @@ export function AiListingAssistant({
               <p className="mt-0.5 text-[11px] text-paper/60">识图写作 · 写商品描述 · 优化文案 · 估算价格</p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium tracking-wide text-paper/80">
-            <span className="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden />
-            GLM-4.6V-Flash × GLM-4.7-Flash
-          </span>
-        </div>
+          </div>
 
         <p className="mt-3.5 text-xs leading-5 text-paper/70">
           上传实物图后可「识图生成文案」：视觉模型先看懂图片，语言模型再写成可直接发布的标题、描述、分类与成色建议。也可以补充信息后让 AI 单独写描述、润色文案或估价。
@@ -319,7 +315,7 @@ export function AiListingAssistant({
           <div className="mt-4 animate-fade-up rounded-2xl border border-forest-900/10 bg-[#fffdf8] p-4 text-ink shadow-[0_14px_36px_-24px_rgba(16,32,25,0.55)]" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] font-medium text-ink-muted">
-                {visionResult.visionFallbackUsed ? "识图生成结果（已自动匹配可用视觉模型）" : "识图生成结果"}
+                识图生成结果
               </p>
               <span className="rounded-full bg-forest-50 px-2.5 py-0.5 text-[10px] font-medium text-forest-700">
                 {visionResult.categoryName} · {CONDITION_LABEL[visionResult.condition] ?? visionResult.condition}
@@ -362,7 +358,7 @@ export function AiListingAssistant({
               </button>
             </div>
             <p className="mt-2.5 text-[10px] text-ink-muted">
-              视觉 {visionResult.visionModel}（{visionResult.visionFallbackUsed ? "高峰回退" : "默认"}）· 文案 {visionResult.textModel}；分类、成色与描述请按实物核对。
+              AI 识图生成 · 分类、成色与描述请按实物核对。
             </p>
           </div>
         ) : null}

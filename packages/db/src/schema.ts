@@ -10,6 +10,7 @@ import {
   timestamp,
   uniqueIndex,
   varchar,
+  type AnyMySqlColumn,
 } from "drizzle-orm/mysql-core";
 
 export const users = mysqlTable(
@@ -34,6 +35,7 @@ export const users = mysqlTable(
       .notNull()
       .default("unverified"),
     creditScore: int("credit_score").notNull().default(100),
+    balanceCents: int("balance_cents").notNull().default(0),
     status: mysqlEnum("status", ["active", "banned"]).notNull().default("active"),
     bannedReason: varchar("banned_reason", { length: 200 }),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
@@ -98,13 +100,17 @@ export const categories = mysqlTable(
     id: int("id").autoincrement().primaryKey(),
     name: varchar("name", { length: 30 }).notNull(),
     slug: varchar("slug", { length: 40 }).notNull(),
+    parentId: int("parent_id").references((): AnyMySqlColumn => categories.id, { onDelete: "restrict" }),
     icon: varchar("icon", { length: 40 }).notNull().default("Package"),
     color: varchar("color", { length: 10 }).notNull().default("#E8F0E8"),
     sortOrder: int("sort_order").notNull().default(0),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   },
-  (table) => [uniqueIndex("categories_slug_uq").on(table.slug)],
+  (table) => [
+    uniqueIndex("categories_slug_uq").on(table.slug),
+    index("categories_parent_idx").on(table.parentId, table.sortOrder),
+  ],
 );
 
 export const listings = mysqlTable(
@@ -412,6 +418,24 @@ export const reviews = mysqlTable(
   ],
 );
 
+export const balanceTransactions = mysqlTable(
+  "balance_transactions",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: mysqlEnum("balance_tx_type", ["recharge", "gift", "payment", "refund", "adjust"])
+      .notNull()
+      .default("recharge"),
+    amountCents: int("amount_cents").notNull(),
+    balanceAfterCents: int("balance_after_cents").notNull(),
+    description: varchar("description", { length: 200 }).notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [index("balance_tx_user_idx").on(table.userId, table.createdAt)],
+);
+
 export const reports = mysqlTable(
   "reports",
   {
@@ -489,6 +513,7 @@ export type MeetupOrder = typeof meetupOrders.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type Conversation = typeof conversations.$inferSelect;
 export type Review = typeof reviews.$inferSelect;
+export type BalanceTransaction = typeof balanceTransactions.$inferSelect;
 export type Report = typeof reports.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type Announcement = typeof announcements.$inferSelect;

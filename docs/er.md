@@ -18,7 +18,9 @@ erDiagram
   users ||--o{ reports : "举报(reporter)"
   users ||--o{ notifications : "接收"
   users ||--o{ audit_logs : "管理员操作"
+  users ||--o{ balance_transactions : "余额流水"
 
+  categories ||--o{ categories : "父子分类(parent_id)"
   categories ||--o{ listings : "归类"
   listings ||--o{ listing_images : "图片"
   listings ||--o{ favorites : "被收藏"
@@ -42,6 +44,7 @@ erDiagram
     text bio
     enum verification_status "unverified | pending | verified | rejected"
     int credit_score
+    int balance_cents "演示余额（分）"
     enum status "active | banned"
     datetime created_at
   }
@@ -76,12 +79,22 @@ erDiagram
   }
   categories {
     int id PK
+    int parent_id FK "NULL 为顶层大类"
     varchar name
     varchar slug UK
     varchar icon
     varchar color
     int sort_order
     boolean is_active
+  }
+  balance_transactions {
+    varchar id PK
+    varchar user_id FK
+    enum type "recharge | gift | payment | refund | adjust"
+    int amount_cents
+    int balance_after_cents
+    varchar description
+    datetime created_at
   }
   listings {
     varchar id PK
@@ -210,11 +223,11 @@ erDiagram
 
 | 领域 | 表 | 关键约束 |
 | --- | --- | --- |
-| 账号 | `users`、`sessions`、`verification_codes` | 邮箱唯一；会话主键为令牌摘要 |
+| 账号 | `users`、`sessions`、`verification_codes`、`balance_transactions` | 邮箱唯一；会话主键为令牌摘要；余额流水按用户与时间索引，充值在事务内更新 `users.balance_cents` |
 | 校园认证 | `campus_verifications` | 记录审核人、审核备注与时间 |
-| 商品 | `categories`、`listings`、`listing_images`、`favorites`、`recent_views` | 收藏 `(user_id, listing_id)` 唯一；全文索引覆盖标题与描述 |
+| 商品 | `categories`、`listings`、`listing_images`、`favorites`、`recent_views` | `categories.parent_id` 自关联形成大类/子类两级；商品只关联叶子分类；收藏 `(user_id, listing_id)` 唯一；全文索引覆盖标题与描述 |
 | 沟通 | `conversations`、`messages` | 会话绑定商品与买卖双方，维护双方未读数 |
-| 面交 | `meetup_orders`、`reviews` | 评价 `(order_id, reviewer_id)` 唯一；活跃订单唯一性由事务行锁保证 |
+| 面交 | `meetup_orders`、`reviews` | 评价 `(order_id, reviewer_id)` 唯一；按订单卖家字段区分评价角色，分别汇总买/卖家信誉；活跃订单唯一性由事务行锁保证 |
 | 治理 | `reports`、`sensitive_words`、`audit_logs` | 敏感词唯一；管理员操作留痕；举报目标类型支持 `listing / user / message / post / comment` |
 | 通知 | `notifications`、`announcements` | 通知读取时间，公告发布状态 |
 | 校园圈 | `posts`、`post_images`、`post_likes`、`post_favorites`、`post_comments`、`user_follows` | 笔记按状态与时间索引；图片保存宽高；点赞/收藏/关注使用联合主键防重；评论软隐藏 |
@@ -302,3 +315,29 @@ erDiagram
 | `user_follows` | 联合主键 `(follower_id, following_id)`；`(following_id, created_at)` 索引 | 关注关系，接口层禁止关注自己 |
 
 `reports.target_type` 枚举同步扩展为 `listing / user / message / post / comment`；`notifications.type` 为字符串列，新增 `post_like`、`post_comment`、`follow` 三类，无需变更表结构。
+
+## 多级分类与余额（0002）
+
+`0002_catalog_wallet.sql` 新增 2 列、1 张表，并写入分类种子与旧商品归类映射：
+
+```mermaid
+erDiagram
+  categories ||--o{ categories : "parent_id"
+  users ||--o{ balance_transactions : "余额流水"
+  balance_transactions {
+    varchar id PK
+    varchar user_id FK
+    enum type "recharge | gift | payment | refund | adjust"
+    int amount_cents
+    int balance_after_cents
+    varchar description
+    datetime created_at
+  }
+```
+
+| 变更 | 说明 |
+| --- | --- |
+| `categories.parent_id` | 自关联外键（`ON DELETE RESTRICT`）；`NULL` 表示 6 个顶层大类，非空表示 36 个子分类；迁移中追加子类 INSERT 并将原 30 件商品按 `CASE` 映射到叶子分类 |
+| `users.balance_cents` | 演示余额（分），默认 0；种子为买家、卖家等演示账号设置初始余额 |
+| `balance_transactions` | 记录余额变动类型、金额、变动后余额与说明；Index `(user_id, created_at)` 支持最近流水查询；充值在事务内锁定用户行后更新余额并插入流水 |
+| 商品目录数据 | 种子导入 520 条目录商品（36 子类各 15 条，`cl_0001`–`cl_0520`）、24 条历史成交商品与订单、24 组双向评价以及 10 位新增卖家；图片存于 `apps/web/public/demo/catalog`，来源见 `CREDITS.md` |

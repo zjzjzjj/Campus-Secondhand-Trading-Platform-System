@@ -67,12 +67,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     for (const url of input.imageUrls) {
       if (!/^(\/api\/files\/|\/demo\/|https?:\/\/)/.test(url)) throw new AppError("图片地址不合法", 422);
     }
-    const category = await db
-      .select({ id: categories.id, isActive: categories.isActive })
-      .from(categories)
-      .where(eq(categories.id, input.categoryId))
-      .limit(1);
-    if (!category[0] || !category[0].isActive) throw new AppError("请选择有效的分类", 422);
+    const allCategories = await db
+      .select({ id: categories.id, parentId: categories.parentId, isActive: categories.isActive })
+      .from(categories);
+    const category = allCategories.find((item) => item.id === input.categoryId);
+    const isLeaf = !allCategories.some((item) => item.parentId === input.categoryId);
+    if (!category || !category.isActive || !isLeaf) throw new AppError("请选择具体的子分类，例如「数码电子 / 手机」", 422);
     const words = await db.select({ word: sensitiveWords.word }).from(sensitiveWords);
     const matched = containsSensitiveWord(`${input.title} ${input.description}`, words.map((w) => w.word));
     if (matched) throw new AppError(`内容包含敏感词「${matched}」，请修改后再保存`, 422);
