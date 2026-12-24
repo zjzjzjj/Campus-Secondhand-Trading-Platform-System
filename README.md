@@ -171,6 +171,7 @@ campus-market/
 ## 文档
 
 - [docs/architecture.md](docs/architecture.md) — 系统架构、模块职责、关键流程与安全设计
+- [docs/development-log.md](docs/development-log.md) — 完整开发过程、问题复盘、验证基线与提交记录
 - [docs/er.md](docs/er.md) — 18 张数据表与实体关系图
 - [docs/api.md](docs/api.md) — REST 接口、请求体、状态码与权限
 - [docs/testing.md](docs/testing.md) — 测试策略、覆盖范围与复现步骤
