@@ -1,0 +1,123 @@
+# 系统架构说明
+
+## 1. 总体结构
+
+项目使用 pnpm workspace 单仓库，保持一份业务代码、两个运行进程：Next.js Web 应用负责页面渲染与写入接口，独立 Socket.IO 进程负责实时消息广播。两者共享 MySQL 数据层，通过内部密钥保护的 `/internal/emit` 接口协作，可选 Redis Adapter 支持实时服务横向扩展。
+
+```mermaid
+flowchart LR
+  U[浏览器 桌面 / 平板 / 手机] -->|HTTPS / HTTP| C[Caddy 反向代理]
+  C --> W[Next.js Web :3000]
+  C --> R[Socket.IO Realtime :4001]
+  U -.->|Socket.IO 直连或经代理| R
+  W -->|Drizzle ORM / 事务| DB[(MySQL 8)]
+  R -->|会话校验| DB
+  W -->|上传转码 WebP| S[(本地磁盘 / MinIO S3)]
+  W -->|站内事件 /internal/emit| R
+  R <-.->|可选 Adapter| RD[(Redis)]
+  W -->|演示模式验证码或 SMTP| M[邮件服务 / 演示接口]
+```
+
+### 各包职责
+
+| 包 | 路径 | 职责 |
+| --- | --- | --- |
+| `@campus/web` | `apps/web` | App Router 页面、Server Components 数据读取、Route Handlers、认证、订单与后台逻辑、图片处理 |
+| `@campus/realtime` | `apps/realtime` | Socket.IO 鉴权与房间管理、`/health`、`/internal/emit`、可选 Redis Adapter |
+| `@campus/db` | `packages/db` | Drizzle schema、`0000_init.sql` 迁移、种子脚本、连接与环境加载 |
+| `@campus/shared` | `packages/shared` | 面交状态机、权限判断、Zod 输入模型、常量、价格与文本工具 |
+
+## 2. 页面与路由
+
+- **认证页**：`/login`、`/register`，左右分栏视觉，演示模式提供买家、卖家、管理员一键登录。
+- **用户端**：`/` 首页、`/listings` 搜索列表、`/listings/[id]` 商品详情、`/sell` 发布、`/sell/[id]` 编辑、`/messages` 与会话页、`/orders` 面交订单、`/me` 个人中心（闲置、收藏、认证）、`/notifications`、`/safety`。
+- **管理后台**：`/admin` 数据概览、`/admin/verifications`、`/admin/listings`、`/admin/reports`、`/admin/users`、`/admin/taxonomy`（分类、公告、敏感词）。
+- **接口**：集中在 `apps/web/src/app/api/**/route.ts`，详见 [api.md](api.md)。
+
+读多写少页面使用 Server Components 直接查询数据库；写操作通过客户端组件调用 Route Handlers，统一返回 `{ ok, data }` 或 `{ ok: false, error }`。
+
+## 3. 认证与会话
+
+- **密码**：bcryptjs 哈希存储，登录时比对哈希。
+- **会话**：随机 32 字节令牌写入 `HttpOnly`、`SameSite=Lax` Cookie `campus_session`，数据库 `sessions` 表保存令牌的 SHA-256 摘要、用户、过期时间与 UA/IP；生产且站点为 HTTPS 时自动加 `Secure`。
+- **权限**：`requireUser`、`requireVerified`、`requireAdmin` 用于页面；`requireApiUser`、`requireApiAdmin` 用于接口，统一从数据库读取用户状态，被封禁用户立即失效。
+- **校园认证**：用户提交学校、学号与备注，状态依次为 `unverified → pending → verified/rejected`；演示模式验证码由 `/api/auth/send-code` 返回并在注册页自动填入，也支持配置 SMTP 真实发送。
+- **限流**：`lib/api.ts` 中的进程内滑动窗口，对验证码、登录等敏感接口按 `IP + 邮箱` 限制。多实例部署时应切换为 Redis。
+
+## 4. 闲置发布与检索
+
+- 图片经 `POST /api/upload` 上传，服务端校验文件头与大小后由 sharp 旋转、缩放（最长边 1600px）并转为 WebP，存储键为 `listings/YYYY/MM/<uuid>.webp`。`STORAGE_DRIVER=local` 写入本地 `.data/uploads`；`STORAGE_DRIVER=s3` 时通过 MinIO SDK 自动确保 Bucket 存在并写入对象存储。读取统一走 `/api/files/[...key]`，避免暴露物理路径。
+- 发布时由 `@campus/shared` 的 `listingInputSchema` 做完整校验，并使用敏感词表拦截标题与描述。
+- 搜索基于 MySQL `ngram` 全文索引 `listings_fulltext_idx`，结合分类、成色、校区区域、价格区间过滤；全文结果不足或特殊关键词时使用 `LIKE` 兜底，确保中文短词也可检索。
+- 浏览计数、收藏计数与最近浏览在用户打开详情或点击收藏时更新。
+
+## 5. 面交订单状态机与并发控制
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending_seller: 买家提交预约（商品 active → reserved）
+  pending_seller --> confirmed: 卖家确认（生成交接码，仅买家可见）
+  pending_seller --> cancelled: 卖家拒绝 / 买家取消
+  pending_seller --> expired: 12 小时未确认
+  confirmed --> completed: 卖家核验 6 位交接码（商品 → sold）
+  confirmed --> cancelled: 任一方取消
+  confirmed --> expired: 超过约定时间 + 24 小时未完成
+  cancelled --> [*]: 商品恢复 active
+  expired --> [*]: 商品恢复 active
+  completed --> [*]: 双方可各评价一次，卖家信用 +1
+```
+
+- 纯函数状态迁移规则位于 `packages/shared/src/state-machine.ts`，服务端 `lib/orders.ts` 强制校验所有迁移，前端不能直接指定状态。
+- **并发预约**：`createMeetupOrder` 在事务内先对商品行执行 `SELECT ... FOR UPDATE`，检查商品状态为 `active` 且没有活跃订单（`pending_seller` / `confirmed`），再创建订单并把商品置为 `reserved`。实测 20 并发请求只有 1 个返回 201，其余 19 个返回 409。
+- **交接码权限**：`meetup_orders.handover_code` 只在卖家确认时生成（6 位数字）。订单 DTO 仅在订单为 `confirmed` 且请求者是买家时返回明文，卖家端接口不返回明文；完成接口只允许卖家调用并核验。
+- **超时回收**：`expireStaleOrders()` 在列表/详情/接口查询前惰性执行，将超时的待确认订单置为 `expired`，已确认订单超过 `max(now, meetupAt) + 24h` 置为 `expired`，并恢复商品为 `active`。
+- **评价与信用**：`reviews` 对 `(order_id, reviewer_id)` 建唯一约束，防止重复评价；订单完成后对卖家执行 `LEAST(credit + 1, 120)`。
+
+## 6. 实时聊天
+
+- 客户端使用 `socket.io-client` 连接 `NEXT_PUBLIC_REALTIME_URL`，携带 `campus_session` Cookie；实时服务直接查询 `sessions` 与 `users` 校验会话和封禁状态，连接后加入 `user:<id>` 房间。
+- 消息先由 Web 端 `POST /api/conversations/[id]/messages` 持久化并更新未读数，再通过内部 `/internal/emit` 推送到会话房间。发送前对文本消息执行敏感词自动打码，返回 `masked: true` 标记。
+- 实时服务提供 `/health` 健康检查与受 `x-internal-secret` 保护的 `/internal/emit`。连接不可用时聊天页自动启用 6 秒轮询作为降级方案。
+- 图片消息复用同一个上传接口，会话页以缩略图展示。
+- 多实例部署时设置 `REDIS_URL` 启用 `@socket.io/redis-adapter`；失败时回退单进程内存模式。
+- CORS 白名单由 `NEXT_PUBLIC_APP_URL`、本地 3000 端口与可选的 `REALTIME_ALLOWED_ORIGINS`（Docker 中为 `http://localhost:8080`）组成。
+
+## 7. 内容治理与后台
+
+- **举报**：支持举报商品、用户与消息，原因枚举为 `prohibited / fake / harassment / spam / other`；同一举报人对同一目标存在待处理举报时返回 409。
+- **管理员处置**：
+  - 认证审核通过/驳回，写入通知与审计日志。
+  - 商品下架/恢复，记录原因。
+  - 举报驳回、下架商品并结案、下架并封禁卖家；结案后不可重复处理。
+  - 用户封禁/解封，被封禁用户登录与既有会话立即失效。
+  - 分类新增/启停、公告发布/删除、敏感词新增/删除。
+- **审计日志**：所有管理员写操作写入 `audit_logs`，后台概览展示最近操作记录。
+
+## 8. 存储与环境变量
+
+| 变量 | 说明 |
+| --- | --- |
+| `DATABASE_URL` | MySQL 连接串；本地使用 `allowPublicKeyRetrieval=true` 兼容 MySQL 8 默认认证插件 |
+| `SESSION_SECRET` | 会话签名/扩展预留密钥（至少 32 字符） |
+| `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_REALTIME_URL` | 浏览器访问的站点与实时服务地址，构建时写入前端 |
+| `NEXT_PUBLIC_DEMO_MODE` | 不为 `false` 时展示演示账号、返回演示验证码 |
+| `REALTIME_URL` / `REALTIME_INTERNAL_SECRET` / `REALTIME_ALLOWED_ORIGINS` | Web 调用实时服务的内部地址、密钥与额外允许的来源 |
+| `REDIS_URL` | 可选，启用 Socket.IO Redis Adapter |
+| `STORAGE_DRIVER` / `LOCAL_UPLOAD_DIR` / `S3_*` | 上传存储驱动与参数 |
+| `SMTP_*` | 可选，配置后真实发送验证码邮件 |
+
+Web 与 Realtime 启动时通过 `loadRootEnv()` 从 `process.cwd()` 向上查找仓库根目录并加载根 `.env`，容器环境直接使用注入的环境变量。
+
+## 9. 与原计划的实现差异
+
+为在有限时间内交付可运行、可测试的完整闭环，部分实现相对计划做了等价或更轻量的调整：
+
+| 计划内容 | 实际实现 | 原因 |
+| --- | --- | --- |
+| Auth.js Credentials | 自研数据库会话 + Cookie | 不引入额外适配依赖，便于演示与管理，会话逻辑可测试 |
+| Argon2id | bcryptjs | 纯 JS 实现跨平台稳定，避免原生编译问题 |
+| 预签名直传对象存储 | Web 服务端接收上传并转 WebP 后写入本地/S3 | 简化权限与校验链路，上传体量适合校园场景 |
+| `accounts` / `moderation_actions` 表 | 无 `accounts`；管理员操作统一写入 `audit_logs` | 自研会话无需 OAuth 账户表，审计表合并 |
+| 认证审核证明材料上传 | 学号、学校与备注文本审核 | 避免收集敏感证件图片，降低隐私风险 |
+| MySQL 8.4 | 本地验证使用 MySQL 8.0.42；Docker 使用 8.4 | 本机环境限制；两者均兼容 ngram 全文索引 |
+| `docker compose up` 实机验证 | 已提供 Compose/Dockerfile/Caddy/CI，本机无 Docker 未实际执行 | 运行环境无 Docker，已通过无数据库构建与本地进程同构验证 |

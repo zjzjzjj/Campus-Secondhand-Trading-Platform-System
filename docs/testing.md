@@ -1,0 +1,123 @@
+# 测试说明
+
+## 1. 测试策略
+
+项目采用四层验证，覆盖领域逻辑、接口行为、浏览器关键路径与视觉响应式：
+
+| 层次 | 工具 | 位置 | 覆盖内容 |
+| --- | --- | --- | --- |
+| 领域单元测试 | Vitest | `packages/shared/src/__tests__/domain.test.ts` | 面交状态机迁移、权限判断、校验模型、价格与敏感词工具 |
+| Web 单元测试 | Vitest | `apps/web/src/lib/__tests__/utils.test.ts` | 站内跳转白名单、价格格式、文本截断、类名合并、头像渐变 |
+| 接口集成冒烟 | Node 脚本 `fetch` | `apps/web/scripts/api-smoke.mjs` | 60 项断言：注册登录、认证审核、上传、发布、搜索、收藏、聊天打码、拒绝/取消、并发预约、交接码权限、评价、举报、封禁、退出 |
+| 浏览器 E2E | Playwright | `apps/web/e2e/smoke.spec.ts` | 6 个关键场景 × 桌面 Chromium 与移动 Chromium，共 12 项 |
+| 视觉与响应式 | Playwright 脚本 | `apps/web/scripts/ui-check.mjs` | 1440 / 768 / 375 三档宽度，22 张截图，检查横向溢出与 console/page error |
+
+另有静态检查与构建验证：`pnpm lint`、`pnpm typecheck`、`pnpm build`，以及关闭数据库连接（指向无效端口）验证 Next.js 生产构建不依赖构建期数据库查询。
+
+## 2. 本地最终验证结果
+
+环境：Windows 11、Node v22.23.2、pnpm 10.12.4、MySQL 8.0.42 便携版（127.0.0.1:3307）、Chromium 140（Playwright build 1187）。
+
+| 项目 | 命令 | 结果 |
+| --- | --- | --- |
+| ESLint | `pnpm lint` | 通过，0 error 0 warning |
+| TypeScript | `pnpm typecheck` | 通过 |
+| 单元测试 | `pnpm test` | shared 12 项 + web 3 项通过 |
+| 生产构建 | `pnpm build` | 通过；无效 `DATABASE_URL` 下构建同样通过 |
+| API 冒烟 | `pnpm --filter @campus/web exec node scripts/api-smoke.mjs` | 60 通过 / 0 失败 |
+| Playwright E2E | `pnpm test:e2e` | 12 通过 / 0 失败 |
+| 响应式检查 | `pnpm --filter @campus/web exec node scripts/ui-check.mjs` | 22 张截图，overflow 全为 0，ISSUES: none |
+
+## 3. 复现步骤
+
+### 3.1 单元测试与静态检查
+
+```bash
+pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+### 3.2 API 冒烟测试
+
+脚本需要一个已迁移、已灌入种子数据的运行中 Web 服务（默认 `http://localhost:3000`，可用 `BASE_URL` 覆盖）：
+
+```bash
+pnpm db:seed
+# 另开终端启动 Web（或直接使用正在运行的服务）：pnpm --filter @campus/web start
+pnpm --filter @campus/web exec node scripts/api-smoke.mjs
+```
+
+脚本使用唯一时间戳邮箱创建临时用户、临时闲置与订单，不依赖固定测试数据；运行后会污染演示数据（新增测试用户、商品、订单、举报与聊天消息），演示或截图前请执行 `pnpm db:seed` 重置。
+
+### 3.3 Playwright E2E
+
+```bash
+pnpm --filter @campus/web exec playwright install chromium
+pnpm db:seed
+# 确保 Web(3000) 与 Realtime(4001) 正在运行
+pnpm test:e2e
+```
+
+`playwright.config.ts` 配置了 `chromium`（1440×1000）与 `mobile`（390×844，Chromium 内核）两个项目；`webServer` 会复用已运行的 3000 端口服务，不存在时自动执行 `pnpm start`。E2E 会在聊天会话中写入一条新消息，运行后同样建议执行 `pnpm db:seed`。
+
+单独运行某一端：
+
+```bash
+pnpm --filter @campus/web test:e2e -- --project=chromium
+pnpm --filter @campus/web test:e2e -- --project=mobile
+```
+
+### 3.4 三档宽度视觉检查
+
+```bash
+pnpm db:seed
+pnpm --filter @campus/web exec node scripts/ui-check.mjs
+```
+
+脚本输出到 `.data/screenshots`，打印每个页面的标题、水平溢出像素与控制台问题；存在任何溢出或 console/page error 时以非零状态退出。
+
+## 4. 验收点与测试对应
+
+| 验收点 | 自动化或人工验证 |
+| --- | --- |
+| 未认证用户不能发布闲置、不能发起面交 | API 冒烟第 2 节；E2E「未认证用户进入发布页会看到认证引导」 |
+| 普通用户不能访问管理接口 | API 冒烟第 3、7 节（403） |
+| 卖家不能预约自己的商品 | API 冒烟第 4 节（409） |
+| 同一商品 20 个并发预约只有 1 个成功 | API 冒烟第 6 节：`Promise.all` 20 并发，1 个 201、19 个 409 |
+| 卖家拒绝/买家取消后商品恢复在售并可再次预约 | API 冒烟第 6 节：拒绝后重新检索到商品、取消后再次预约成功 |
+| 交接码只在确认后对买家可见，只有卖家能核验完成 | API 冒烟第 6 节：待确认阶段双方无码、确认后买家有码/卖家无码、买家核验 403、错误码 422、正确码完成 |
+| 订单完成后商品已售出且不能再次预约 | API 冒烟第 6 节：详情页含“已售出”，再次预约返回 409 |
+| 双方各评价一次，卖家信用分 +1，重复评价 409 | API 冒烟第 7 节 |
+| 超时订单自动关闭并释放商品 | 惰性回收逻辑位于 `lib/orders.ts`；通过将测试订单 `expires_at` 置于过去后访问订单接口验证商品恢复 `active`（见下方手工验证记录） |
+| 登录注册、聊天、订单、举报、后台关键页面可用 | Playwright E2E 12 项 |
+| 375 / 768 / 1440 无横向溢出和遮挡 | `scripts/ui-check.mjs` 22 张截图，人工复看首页、登录、订单、详情、后台举报与移动端页面 |
+
+### 超时回收手工验证记录
+
+在测试库中执行时间旅行后访问接口，确认惰性回收生效（验证后已重新执行 `pnpm db:seed`）：
+
+```sql
+-- 将待卖家确认订单 o_pending 的过期时间改到过去
+-- 连接池以 UTC 读写 DATETIME（timezone: "Z"），手工 SQL 需使用 UTC_TIMESTAMP()
+UPDATE meetup_orders
+SET expires_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE)
+WHERE id = 'o_pending';
+```
+
+随后以买家身份请求 `GET /api/orders`，实测结果：`o_pending` 状态变为 `expired`，对应商品 `l_26` 的 `status` 从 `reserved` 恢复为 `active`，可在商品列表中重新检索到。验证后已重新执行 `pnpm db:seed` 恢复初始演示数据。
+
+## 5. 手工验收清单
+
+- 浏览器分别以 375px、768px、1440px 宽度访问 `/`、`/listings`、`/listings/l_01`、`/orders`、`/messages/c_1`、`/admin/reports`，确认无横向滚动、无底部导航遮挡内容。
+- 表单校验错误以中文提示展示；图片上传非法文件返回明确错误；发布含敏感词内容被拦截并提示具体词语。
+- 登录页演示账号一键登录、验证码自动填入、退出登录后访问 `/orders` 跳转登录页。
+- 管理后台处置举报、认证、封禁后可在概览页最近操作中看到对应中文动作与操作人。
+
+## 6. 已知验证限制
+
+- 本机无 Docker，`docker compose up` 未实机运行；已通过无效端口构建验证与本地进程同构验证覆盖镜像内构建、迁移、种子与运行时逻辑，CI 工作流也包含 MySQL 服务下的完整 E2E 步骤。
+- 邮件验证码在演示模式下通过接口返回；SMTP 真实发送路径需配置 `SMTP_*` 后自测。
+- 接口限流按 IP 存于单进程内存，多实例部署需改为 Redis 实现。

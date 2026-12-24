@@ -1,0 +1,122 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --page-bg: #f5f2e9;
+  --ink: #15241d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background-color: var(--page-bg);
+  background-image:
+    radial-gradient(circle at 8% 0%, rgba(216, 242, 139, 0.28), transparent 26rem),
+    radial-gradient(circle at 94% 8%, rgba(226, 241, 245, 0.9), transparent 28rem);
+  background-attachment: fixed;
+  font-family: Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #d8f28b;
+  color: #15241d;
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8;
+  }
+
+  .surface {
+    @apply rounded-3xl border border-forest-900/10 bg-paper shadow-card;
+  }
+
+  .surface-soft {
+    @apply rounded-2xl border border-forest-900/10 bg-white/70;
+  }
+
+  .input-base {
+    @apply h-11 w-full rounded-xl border border-forest-900/15 bg-paper px-3.5 text-sm text-ink outline-none transition placeholder:text-ink-muted/70 focus:border-forest-500 focus:ring-4 focus:ring-forest-500/10 disabled:cursor-not-allowed disabled:bg-forest-50/60;
+  }
+
+  .label-base {
+    @apply mb-1.5 block text-sm font-medium text-ink-soft;
+  }
+
+  .link-underline {
+    @apply underline decoration-forest-400/50 decoration-2 underline-offset-4 transition hover:decoration-forest-700;
+  }
+
+  .paper-grid {
+    background-image:
+      linear-gradient(rgba(21, 36, 29, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(21, 36, 29, 0.045) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .text-shadow-sm {
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid #4d7f62;
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(21, 36, 29, 0.18);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

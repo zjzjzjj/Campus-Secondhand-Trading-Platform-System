@@ -1,0 +1,33 @@
+{
+  "name": "campus-market",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.12.4",
+  "scripts": {
+    "dev": "concurrently -n web,realtime -c green,cyan \"pnpm --filter @campus/web dev\" \"pnpm --filter @campus/realtime dev\"",
+    "dev:web": "pnpm --filter @campus/web dev",
+    "dev:realtime": "pnpm --filter @campus/realtime dev",
+    "build": "pnpm --filter @campus/web build",
+    "start": "concurrently -n web,realtime -c green,cyan \"pnpm --filter @campus/web start\" \"pnpm --filter @campus/realtime start\"",
+    "db:generate": "pnpm --filter @campus/db db:generate",
+    "db:migrate": "pnpm --filter @campus/db db:migrate",
+    "db:seed": "pnpm --filter @campus/db db:seed",
+    "db:setup": "pnpm db:migrate && pnpm db:seed",
+    "test": "pnpm --filter @campus/shared test && pnpm --filter @campus/web test",
+    "test:e2e": "pnpm --filter @campus/web test:e2e",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm --filter @campus/web lint"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.1",
+    "typescript": "5.9.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "sharp",
+      "esbuild",
+      "@swc/core",
+      "unrs-resolver"
+    ]
+  }
+}

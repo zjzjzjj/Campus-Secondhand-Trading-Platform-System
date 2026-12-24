@@ -1,0 +1,16 @@
+{
+  admin off
+  auto_https off
+}
+
+:80 {
+  encode zstd gzip
+
+  handle /socket.io* {
+    reverse_proxy realtime:4001
+  }
+
+  handle {
+    reverse_proxy web:3000
+  }
+}

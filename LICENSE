@@ -1,6 +1,12 @@
 MIT License
 
+Copyright (c) 2023 @jackblatch
 Copyright (c) 2026 Jie Zheng
+Copyright (c) 2026 青禾集市 contributors
+
+This project is a derivative work based on OneStopShop
+(https://github.com/jackblatch/OneStopShop), substantially modified for a campus
+second-hand marketplace. The original MIT license notice is retained below.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

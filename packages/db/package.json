@@ -1,0 +1,31 @@
+{
+  "name": "@campus/db",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts"
+  },
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/migrate.ts",
+    "db:seed": "tsx src/seed.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@campus/shared": "workspace:*",
+    "bcryptjs": "3.0.2",
+    "dotenv": "16.4.7",
+    "drizzle-orm": "0.45.4",
+    "mysql2": "3.27.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "drizzle-kit": "0.31.11",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}
