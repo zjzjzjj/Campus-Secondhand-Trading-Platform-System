@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { ConditionBadge } from "@/components/ui/badge";
 import { cn, yuan } from "@/lib/utils";
+import { AiListingAssistant } from "./ai-assistant";
 
 type InitialListing = {
   id: string;
@@ -194,6 +195,18 @@ export function ListingForm({
             {error}
           </div>
         ) : null}
+
+        <AiListingAssistant
+          title={title}
+          description={description}
+          categoryName={selectedCategory?.name ?? ""}
+          condition={condition}
+          price={price}
+          originalPrice={originalPrice}
+          campusArea={campusArea}
+          onApplyDescription={setDescription}
+          onApplyPrice={setPrice}
+        />
 
         <section className="surface p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">

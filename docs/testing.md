@@ -14,6 +14,8 @@
 
 另有静态检查与构建验证：`pnpm lint`、`pnpm typecheck`、`pnpm build`，以及关闭数据库连接（指向无效端口）验证 Next.js 生产构建不依赖构建期数据库查询。
 
+AI 发布助手依赖外部智谱 API，未纳入 CI 自动化断言；本地已通过接口脚本与 Playwright 实测 `estimate`、`generate`、`optimize` 三个动作以及“采用建议价 / 采用描述”交互，截图见 `.data/screenshots/sell-ai-*.png`。因模型存在偶发限流，测试时需容忍自动重试或稍后重试。
+
 ## 2. 本地最终验证结果
 
 环境：Windows 11、Node v22.23.2、pnpm 10.12.4、MySQL 8.0.42 便携版（127.0.0.1:3307）、Chromium 140（Playwright build 1187）。

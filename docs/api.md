@@ -100,6 +100,17 @@
 
 管理操作成功后会写入 `audit_logs`；对已结案举报再次处理返回 409。
 
+## AI 发布助手
+
+| 方法 | 路径 | 权限 | 说明 | 请求体 |
+| --- | --- | --- | --- | --- |
+| POST | `/api/ai/listing-assistant` | 登录（发布页需已认证） | 调用智谱 `GLM-4.7-Flash` 生成/优化商品描述或估算价格；同一用户 10 分钟最多 30 次 | `{ action, title?, description?, categoryName?, condition?, priceYuan?, originalPriceYuan?, campusArea?, extraPrompt? }` |
+
+- `action` 取值：`generate`（写描述）、`optimize`（优化已有描述，要求描述至少 10 字）、`estimate`（估价）。
+- 写描述/优化描述返回 `{ action, description }`；估价返回 `{ action, minPrice, maxPrice, suggestedPrice, reason }`，价格均为人民币整数元且 `suggestedPrice` 落在区间内。
+- 服务端从根 `.env` 读取 `ZHIPU_API_KEY`、`ZHIPU_BASE_URL`（默认 `https://open.bigmodel.cn/api/paas/v4`）与 `ZHIPU_MODEL`（默认 `glm-4.7-flash`）；API Key 不会下发到浏览器。
+- 上游限流或 5xx 会自动重试最多 3 次；未配置 Key 返回 503，上游繁忙返回 429，返回格式异常返回 502。
+
 ## 实时服务内部接口
 
 实时服务（默认端口 `4001`）不属于业务 REST API，但提供两个 HTTP 端点：
