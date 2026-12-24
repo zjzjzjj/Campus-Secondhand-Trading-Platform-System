@@ -196,17 +196,25 @@ export function ListingForm({
           </div>
         ) : null}
 
-        <AiListingAssistant
-          title={title}
-          description={description}
-          categoryName={selectedCategory?.name ?? ""}
-          condition={condition}
-          price={price}
-          originalPrice={originalPrice}
-          campusArea={campusArea}
-          onApplyDescription={setDescription}
-          onApplyPrice={setPrice}
-        />
+        <section className="surface p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-ink">闲置标题</h2>
+              <p className="mt-1 text-xs text-ink-muted">写清品牌、型号和关键卖点，4–60 个字，让同学一眼知道你在卖什么。</p>
+            </div>
+            <span className="shrink-0 rounded-full bg-forest-50 px-2.5 py-1 text-xs font-semibold text-forest-700">
+              {title.length}/60
+            </span>
+          </div>
+          <Input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="例如：iPad Air 5 64G 蓝色 带原装笔"
+            maxLength={60}
+            aria-label="闲置标题"
+            className="mt-4 h-12 text-[15px] font-medium"
+          />
+        </section>
 
         <section className="surface p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
@@ -263,18 +271,21 @@ export function ListingForm({
           </div>
         </section>
 
-        <section className="surface p-5 sm:p-6">
-          <h2 className="font-display text-base font-bold text-ink">基本信息</h2>
-          <div className="mt-4 space-y-4">
-            <Field label="标题" required hint="写清品牌、型号和关键卖点，4–60 个字">
-              <Input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="例如：iPad Air 5 64G 蓝色 带原装笔"
-                maxLength={60}
-              />
-            </Field>
+        <AiListingAssistant
+          title={title}
+          description={description}
+          categoryName={selectedCategory?.name ?? ""}
+          condition={condition}
+          price={price}
+          originalPrice={originalPrice}
+          campusArea={campusArea}
+          onApplyDescription={setDescription}
+          onApplyPrice={setPrice}
+        />
 
+        <section className="surface p-5 sm:p-6">
+          <h2 className="font-display text-base font-bold text-ink">价格与描述</h2>
+          <div className="mt-4 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="分类" required>
                 <Select value={categoryId} onChange={(event) => setCategoryId(Number(event.target.value))}>
