@@ -12,7 +12,8 @@ export function yuan(cents: number) {
 
 export function safeNextPath(value: string | null | undefined, fallback = "/") {
   if (!value) return fallback;
-  if (!value.startsWith("/") || value.startsWith("//")) return fallback;
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\") || value.trim() !== value) return fallback;
+  if (/[\t\r\n]/.test(value)) return fallback;
   return value;
 }
 

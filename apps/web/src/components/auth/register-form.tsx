@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowRight, KeyRound, Mail, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,7 +9,6 @@ import { Field, Input } from "@/components/ui/input";
 import { safeNextPath } from "@/lib/utils";
 
 export function RegisterForm({ next }: { next?: string }) {
-  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -77,8 +75,7 @@ export function RegisterForm({ next }: { next?: string }) {
       const json = await response.json().catch(() => ({}));
       if (!response.ok || !json.ok) throw new Error(json.error ?? "注册失败，请检查信息");
       toast.success("注册成功，欢迎加入青禾集市");
-      router.push(safeNextPath(next, "/me?welcome=1"));
-      router.refresh();
+      window.location.replace(safeNextPath(next, "/me?welcome=1"));
     } catch (err) {
       const message = err instanceof Error ? err.message : "注册失败，请重试";
       setError(message);

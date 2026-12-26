@@ -51,12 +51,15 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
   ]);
 
   const activeCount = myListings.filter((item) => item.status === "active").length;
-  const soldCount = myListings.filter((item) => item.status === "sold").length;
+  const soldCount = orders.filter(o => o.role === "seller" && o.status === "completed").length;
   const draftOrRemoved = myListings.filter((item) => ["draft", "removed"].includes(item.status)).length;
   const buyingOrders = orders.filter((order) => order.role === "buyer");
   const sellingOrders = orders.filter((order) => order.role === "seller");
-  const pendingSelling = sellingOrders.filter((order) => order.status === "pending_seller").length;
+  const pendingSelling = sellingOrders.filter((order) => ["balance_pending", "pending_seller"].includes(order.status)).length;
 
+  const tasks = orders.filter(order => order.role === "seller"
+    ? ["balance_pending","pending_seller","refund_pending"].includes(order.status)
+    : ["refund_rejected","frozen","paid"].includes(order.status));
   const stats = [
     {
       label: "在售闲置",
@@ -108,8 +111,15 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         </div>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-5">
+          {tasks.length > 0 && <section className="surface p-5">
+            <h2 className="font-semibold">待我处理 · {tasks.length}</h2>
+            {tasks.slice(0,3).map(order => <Link key={order.id} href={`/orders#order-${order.id}`} className="mt-3 flex items-center justify-between gap-2 text-sm">
+              <span className="truncate">{order.listingTitle}</span>
+              <span className="shrink-0 text-forest-700">{order.status === "refund_pending" ? "处理退款" : order.status === "refund_rejected" ? "查看拒绝原因" : order.role === "buyer" ? "查看交付进度" : "待你确认"} →</span>
+            </Link>)}
+          </section>}
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             {stats.map((stat) => (
               <Link
@@ -147,7 +157,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             ) : (
               <div className="mt-4 divide-y divide-forest-900/10">
                 {orders.slice(0, 3).map((order) => (
-                  <Link key={order.id} href="/orders" className="group flex items-center gap-3 py-3 first:pt-1 last:pb-0">
+                  <Link key={order.id} href={`/orders#order-${order.id}`} className="group flex items-center gap-3 py-3 first:pt-1 last:pb-0">
                     <div className="h-14 w-16 shrink-0 overflow-hidden rounded-xl bg-forest-50">
                       {order.listingImage ? <img src={order.listingImage} alt="" className="h-full w-full object-cover" /> : null}
                     </div>
@@ -159,7 +169,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
                         {new Date(order.paidAt ?? order.meetupAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                       </p>
                     </div>
-                    <OrderStatusBadge status={order.status} label={order.role === "seller" && order.status === "pending_seller" ? "待你确认" : undefined} />
+                    <OrderStatusBadge status={order.status} label={order.role === "seller" && ["balance_pending", "pending_seller"].includes(order.status) ? "待你确认" : undefined} />
                   </Link>
                 ))}
               </div>
@@ -277,7 +287,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             </div>
             <p className="relative mt-3 font-display text-3xl font-extrabold tracking-tight">{yuan(wallet.balanceCents)}</p>
             <p className="relative mt-1.5 text-[11px] leading-5 text-paper/60">
-              可直接用于余额购买闲置，卖家余额同步到账；充值与提现仅作演示。
+              可直接用于余额购买闲置，确认收货后卖家到账；充值与提现仅作演示。
             </p>
           </div>
 
@@ -324,6 +334,12 @@ function OrderStatusBadge({ status, label }: { status: string; label?: string })
   const map: Record<string, { text: string; tone: "amber" | "green" | "neutral" | "red" }> = {
     pending_seller: { text: "待确认", tone: "amber" },
     confirmed: { text: "待面交", tone: "green" },
+    balance_pending: { text: "待卖家确认", tone: "amber" },
+    frozen: { text: "待收货", tone: "green" },
+    refund_pending: { text: "退款待处理", tone: "amber" },
+    refund_rejected: { text: "退款被拒", tone: "amber" },
+    disputed: { text: "客服介入中", tone: "amber" },
+    refunded: { text: "已退款", tone: "neutral" },
     paid: { text: "待收货", tone: "green" },
     completed: { text: "已完成", tone: "neutral" },
     cancelled: { text: "已取消", tone: "red" },

@@ -73,13 +73,13 @@ stateDiagram-v2
   paid --> [*]: 不支持取消或退款
 ```
 
-- 纯函数状态迁移规则位于 `packages/shared/src/state-machine.ts`，服务端 `lib/orders.ts` 强制校验所有迁移，前端不能直接指定状态。`meetup_orders` 通过 `paymentMode`（`meetup / balance`）区分面交预约与余额直购，两类订单共用订单列表、评价、信誉统计与聊天系统。`paid`（待收货）仅对余额直购有效；`paid → completed` 仅买家可执行；`paid` 不可取消。
-- **并发预约与抢购**：`createMeetupOrder` 与 `purchaseListing` 均在事务内先对商品行执行 `SELECT ... FOR UPDATE`，检查商品状态为 `active` 且不存在冲突活跃订单（`pending_seller` / `confirmed` / `paid`）。实测面交预约 20 并发仅 1 个 201，其余 19 个 409；余额直购 10 并发仅 1 个 201，其余 9 个 409，且买家余额只扣一次、卖家只入账一次。
-- **余额直购事务**：`purchaseListing` 先校验登录、封禁与校园认证，再锁商品行并校验非本人发布、在售且无进行中订单；随后按用户 ID 顺序锁定买家与卖家行，校验买家余额（不足返回 402 并提示差额），一次完成买家扣款（`payment` 负数流水）、卖家入账（`income` 正数流水）、创建 `paymentMode=balance` 的 `paid` 订单并记录 `paidCents` / `paidAt`、将商品置为 `sold` 并写入 `soldAt`，同时创建或复用会话写入系统消息；事务外发送通知与实时事件。
-- **交接码与收货权限**：`meetup_orders.handoverCode` 只在卖家确认面交时生成（6 位数字）。订单 DTO 仅在面交订单为 `confirmed` 且请求者是买家时返回明文；余额直购订单任何阶段都不返回交接码。`receivePurchaseOrder` 仅允许买家对 `paymentMode=balance` 且 `status=paid` 的订单调用，完成后订单变为 `completed`、卖家信用分 +1，并发送通知与聊天系统消息。
+- 纯函数状态迁移规则位于 `packages/shared/src/state-machine.ts`，服务端 `lib/orders.ts` 强制校验所有迁移，前端不能直接指定状态。`meetup_orders` 通过 `paymentMode`（`meetup / balance`）区分面交预约与余额直购，两类订单共用订单列表、评价、信誉统计与聊天系统。`paid` 仅保留给旧版已结算订单。
+- **并发预约与抢购**：`createMeetupOrder` 与 `purchaseListing` 均在事务内先对商品行执行 `SELECT ... FOR UPDATE`，检查商品状态为 `active` 且不存在冲突活跃订单（面交活动状态及 `BALANCE_OPEN`）。实测面交预约 20 并发仅 1 个 201，其余 19 个 409；余额直购 10 并发仅 1 个 201，其余 9 个 409，且买家余额只扣一次、卖家只入账一次。
+- **余额直购事务**：`purchaseListing` 先校验登录、封禁与校园认证，再锁商品行并校验非本人发布、在售且无进行中订单；随后按用户 ID 顺序锁定买家与卖家行，校验买家余额（不足返回 402 并提示差额），记录买家付款和实付金额，锁定商品并创建待确认订单。卖家确认后冻结。买家确认收货或退款获准时，在订单行锁保护下向对应账户入账，写入流水和系统消息。详见 [接口文档](api.md)。
+- **交接码与收货权限**：`meetup_orders.handoverCode` 只在卖家确认面交时生成（6 位数字）。订单 DTO 仅在面交订单为 `confirmed` 且请求者是买家时返回明文；余额直购订单任何阶段都不返回交接码。`receivePurchaseOrder` 仅允许买家对 `paymentMode=balance` 且 `status=frozen` 或旧版 `status=paid` 的订单调用，完成后订单变为 `completed`、卖家信用分 +1，并发送通知与聊天系统消息。
 - **超时回收**：`expireStaleOrders()` 在列表/详情/接口查询前惰性执行，将超时的待确认订单置为 `expired`，已确认订单超过 `max(now, meetupAt) + 24h` 置为 `expired`，并恢复商品为 `active`；余额直购订单自支付起 7 天过期但当前仅作展示字段，不自动取消/退款。
 - **评价与信誉**：`reviews` 对 `(order_id, reviewer_id)` 建唯一约束，防止重复评价；`lib/reputation.ts` 通过订单卖家字段判断评价角色，分别汇总「作为卖家收到」与「作为买家收到」的平均分（保留 1 位小数）与评价数。商品卡片、详情、订单卡片、个人中心与用户主页均展示对应角色信誉分和最近评价。两类订单完成均对卖家执行 `LEAST(credit + 1, 120)` 信用分累加。
-- **账户余额、充值与提现**：`users.balance_cents` 保存余额，`balance_transactions` 记录类型、金额、变动后余额与说明。`rechargeWallet` 与 `withdrawWallet` 在事务内对用户行 `SELECT ... FOR UPDATE`，分别校验金额上限或可用余额后增减余额并写入流水（`withdraw` 金额记为负数）。`/me/wallet` 提供余额卡、充值/提现卡片、快捷金额与最近 30 条流水。余额直购的扣款、入账与流水真实落库；充值、提现仅作演示，不接入真实支付渠道或银行卡，支付后的订单不提供取消或退款。
+- **账户余额、充值与提现**：`users.balance_cents` 保存余额，`balance_transactions` 记录类型、金额、变动后余额与说明。`rechargeWallet` 与 `withdrawWallet` 在事务内对用户行 `SELECT ... FOR UPDATE`，分别校验金额上限或可用余额后增减余额并写入流水（`withdraw` 金额记为负数）。`/me/wallet` 提供余额卡、充值/提现卡片、快捷金额与最近 30 条流水。余额直购的扣款、入账与流水真实落库；充值、提现仅作演示，不接入真实支付渠道或银行卡。钱包的待处理金额仅汇总新流程未结算订单的实付金额，不能用于提现。
 
 ## 6. 实时聊天
 

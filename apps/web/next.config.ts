@@ -6,6 +6,7 @@ loadEnv({ path: path.resolve(process.cwd(), "../../.env"), override: false });
 loadEnv({ path: path.resolve(process.cwd(), "../../.env.local"), override: false });
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   transpilePackages: ["@campus/db", "@campus/shared"],
   serverExternalPackages: ["mysql2", "sharp", "minio", "nodemailer", "bcryptjs"],
   eslint: { ignoreDuringBuilds: true },

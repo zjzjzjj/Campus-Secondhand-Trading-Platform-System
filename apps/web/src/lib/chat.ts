@@ -6,6 +6,7 @@ import {
   getDb,
   listings,
   messages,
+  meetupOrders,
   users,
   type Conversation,
 } from "@campus/db";
@@ -171,7 +172,7 @@ export async function getConversationList(userId: string) {
 
 export type ConversationListItem = Awaited<ReturnType<typeof getConversationList>>[number];
 
-export async function getConversationDetail(conversationId: string, userId: string) {
+export async function getConversationDetail(conversationId: string, userId: string, orderId?: string) {
   const rows = await getDb()
     .select({
       conversation: conversations,
@@ -192,6 +193,14 @@ export async function getConversationDetail(conversationId: string, userId: stri
   if (!row) return null;
   if (row.conversation.buyerId !== userId && row.conversation.sellerId !== userId) return null;
 
+  const [order] = await getDb().select({ id: meetupOrders.id, status: meetupOrders.status, paidCents: meetupOrders.paidCents })
+    .from(meetupOrders)
+    .where(and(
+      eq(meetupOrders.listingId, row.listingId),
+      eq(meetupOrders.buyerId, row.conversation.buyerId),
+      eq(meetupOrders.sellerId, row.conversation.sellerId),
+      orderId ? eq(meetupOrders.id, orderId) : undefined,
+    )).orderBy(desc(meetupOrders.createdAt)).limit(1);
   const sellerRows = await getDb()
     .select({ name: users.name, verified: users.verificationStatus })
     .from(users)
@@ -217,6 +226,7 @@ export async function getConversationDetail(conversationId: string, userId: stri
 
   const isBuyer = row.conversation.buyerId === userId;
   return {
+    order: order ?? null,
     conversation: {
       id: row.conversation.id,
       listingId: row.listingId,

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 
-const STEPS = ["余额支付", "协商线下交付", "确认收货"];
+const STEPS = ["余额支付", "卖家确认", "确认收货"];
 
 export function BalancePurchaseButton({
   listing,
@@ -54,7 +54,7 @@ export function BalancePurchaseButton({
     return (
       <Button type="button" size="lg" disabled className="w-full">
         {listing.status === "sold"
-          ? "已售出"
+          ? "已卖出"
           : listing.status === "reserved"
             ? "已被预约，暂时无法购买"
             : "这件闲置暂不可购买"}
@@ -105,9 +105,9 @@ export function BalancePurchaseButton({
         }
         throw new Error(json.error ?? "支付失败，请稍后再试");
       }
-      toast.success("支付成功，已通知卖家协商线下交付");
+      toast.success("支付成功，等待卖家确认交易");
       setOpen(false);
-      router.push("/orders?tab=buying");
+      router.push(`/orders?tab=buying#order-${json.data.id}`);
       router.refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : "支付失败，请稍后再试";
@@ -135,7 +135,7 @@ export function BalancePurchaseButton({
           if (!loading) setOpen(false);
         }}
         title="余额购买"
-        description="确认后立即从余额扣款，商品会下架并标记为已售出。"
+        description="确认后立即从余额扣款，商品会下架并标记为已卖出。"
       >
         <form onSubmit={submit} className="space-y-4">
           <div className="rounded-2xl bg-forest-50/80 px-4 py-3.5">
@@ -174,7 +174,7 @@ export function BalancePurchaseButton({
           </ol>
 
           <p className="rounded-xl border border-forest-900/10 bg-cream/70 px-3.5 py-2.5 text-[11px] leading-5 text-ink-muted">
-            支付成功后商品立即下架并显示已售出，款项会进入卖家余额。请通过站内消息和卖家协商线下交付，<strong className="font-semibold text-ink-soft">收到物品并确认无误后</strong>再到订单页点击「确认收货」，完成后双方可以互评。
+            卖家确认前可直接退款。确认后款项冻结，退款需经卖家或客服同意。请通过站内消息和卖家协商线下交付，<strong className="font-semibold text-ink-soft">收到物品并确认无误后</strong>再到订单页点击「确认收货」，届时款项转给卖家。
           </p>
 
           <Field label="给卖家留言" hint="选填，例如方便交付的时间和地点">

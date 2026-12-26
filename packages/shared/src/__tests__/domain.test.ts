@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  canEscalate,
+  REFUND_WAIT_MS,
   canPerformOrderAction,
   canTransitionOrder,
   listingStatusForOrder,
@@ -29,6 +31,36 @@ import {
 } from "../categories";
 
 describe("order state machine", () => {
+  it("keeps the listing locked until a refund or settlement", () => {
+    expect(nextOrderStatus("balance_pending", "refund")).toBe("refunded");
+    expect(nextOrderStatus("balance_pending", "confirm")).toBe("frozen");
+    expect(nextOrderStatus("frozen", "receive")).toBe("completed");
+    expect(nextOrderStatus("frozen", "request")).toBe("refund_pending");
+    expect(nextOrderStatus("refund_pending", "withdraw")).toBe("frozen");
+    expect(nextOrderStatus("refund_pending", "decline")).toBe("refund_rejected");
+    expect(nextOrderStatus("refund_rejected", "approve")).toBe("refunded");
+    expect(nextOrderStatus("disputed", "resolve_resume")).toBe("frozen");
+    expect(nextOrderStatus("disputed", "resolve_refund")).toBe("refunded");
+    expect(listingStatusForOrder("refunded")).toBe("active");
+    for (const status of ["balance_pending", "refund_pending", "refund_rejected", "disputed"] as const) {
+      expect(listingStatusForOrder(status)).toBe("sold");
+      expect(canPerformOrderAction(status, "receive", "buyer")).toBe(false);
+      expect(canPerformOrderAction(status, "cancel", "seller")).toBe(false);
+    }
+    expect(canPerformOrderAction("frozen", "refund", "buyer")).toBe(false);
+    expect(canPerformOrderAction("disputed", "resolve_refund", "seller")).toBe(false);
+    expect(canPerformOrderAction("disputed", "resolve_refund", "admin")).toBe(true);
+    expect(canPerformOrderAction("refunded", "review", "buyer")).toBe(false);
+    expect(canPerformOrderAction("paid", "refund", "buyer")).toBe(false);
+  });
+
+  it("allows escalation on rejection or after 48 hours", () => {
+    expect(canEscalate("refund_pending", new Date(0), REFUND_WAIT_MS - 1)).toBe(false);
+    expect(canEscalate("refund_pending", new Date(0), REFUND_WAIT_MS)).toBe(true);
+    expect(canEscalate("refund_rejected", new Date(0), 1)).toBe(true);
+    expect(canEscalate("frozen", new Date(0), REFUND_WAIT_MS)).toBe(false);
+  });
+
   it("allows the legal transitions only", () => {
     expect(canTransitionOrder("pending_seller", "confirmed")).toBe(true);
     expect(canTransitionOrder("pending_seller", "cancelled")).toBe(true);

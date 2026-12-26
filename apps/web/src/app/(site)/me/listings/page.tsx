@@ -16,7 +16,7 @@ const tabs = [
   { key: "live", label: "在售与预约" },
   { key: "draft", label: "草稿" },
   { key: "removed", label: "已下架" },
-  { key: "sold", label: "已售出" },
+  { key: "sold", label: "已卖出" },
 ];
 
 export default async function MyListingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {

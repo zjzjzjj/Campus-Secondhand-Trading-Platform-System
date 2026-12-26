@@ -1,69 +1,93 @@
+import { BALANCE_OPEN } from "@campus/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, CheckCircle2, Handshake, ShoppingBag, Store } from "lucide-react";
+import { CalendarCheck, Store, Wallet } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getOrdersForUser } from "@/lib/orders";
+import { getOrdersForUser, type OrderListDTO } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/button";
 import { OrderCard } from "@/components/orders/order-card";
 
 export const metadata: Metadata = { title: "交易订单" };
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const user = await requireUser("/orders");
-  const { tab = "all" } = await searchParams;
-  const orders = await getOrdersForUser(user.id);
+const stages = [
+  { key: "confirm", label: "待卖家确认", states: ["balance_pending", "pending_seller"] },
+  { key: "meetup", label: "待面交", states: ["confirmed"] },
+  { key: "receive", label: "待收货", states: ["frozen", "paid"] },
+  { key: "refund", label: "退款处理中", states: ["refund_pending", "refund_rejected", "disputed"] },
+  { key: "refunded", label: "已退款", states: ["refunded"] },
+  { key: "done", label: "已完成", states: ["completed"] },
+];
 
-  const tabs = [
-    { key: "all", label: "全部订单", count: orders.length },
-    { key: "buying", label: "我买到的", count: orders.filter((order) => order.role === "buyer").length },
-    { key: "selling", label: "我卖出的", count: orders.filter((order) => order.role === "seller").length },
+type Filters = { tab?: string; funds?: string; stage?: string };
+
+function matchesFunds(order: OrderListDTO) {
+  return order.paymentMode === "balance" && BALANCE_OPEN.some(s => s !== "paid" && s === order.status);
+}
+
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<Filters> }) {
+  const user = await requireUser("/orders");
+  const params = await searchParams;
+  const pending = params.funds === "pending";
+  const tab = params.tab === "buying" || params.tab === "selling" ? params.tab : "all";
+  const stage = stages.find(s => s.key === params.stage);
+  const orders = await getOrdersForUser(user.id);
+  const scope = pending ? orders.filter(matchesFunds) : orders;
+  const categories = [
+    { key: "all", label: "全部订单", items: scope },
+    { key: "buying", label: "我买到的", items: scope.filter(order => order.role === "buyer") },
+    { key: "selling", label: "我卖出的", items: scope.filter(order => order.role === "seller") },
   ];
-  const filtered = orders.filter((order) => {
-    if (tab === "buying") return order.role === "buyer";
-    if (tab === "selling") return order.role === "seller";
-    return true;
-  });
-  const pendingConfirm = orders.filter((order) => order.role === "seller" && order.status === "pending_seller").length;
-  const confirmed = orders.filter((order) => order.status === "confirmed").length;
-  const awaitingReceipt = orders.filter((order) => order.status === "paid").length;
-  const completed = orders.filter((order) => order.status === "completed").length;
+  const current = categories.find(item => item.key === tab)!;
+  const filtered = stage ? current.items.filter(order => stage.states.includes(order.status)) : current.items;
+  function href(role: string, key?: string) {
+    const query = new URLSearchParams();
+    if (role !== "all") query.set("tab", role);
+    if (pending) query.set("funds", "pending");
+    if (key) query.set("stage", key);
+    return query.size ? "/orders?" + query : "/orders";
+  }
 
   return (
-    <div className="container-page pt-6 sm:pt-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-forest-600">Orders</p>
-          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-ink">交易订单</h1>
-          <p className="mt-2 text-sm text-ink-muted">余额购买与面交预约都在这里，从支付、协商交付到确认收货清清楚楚。</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <SummaryChip icon={<ShoppingBag className="h-3.5 w-3.5" />} label="待我确认" value={pendingConfirm} highlight={pendingConfirm > 0} />
-          <SummaryChip icon={<Handshake className="h-3.5 w-3.5" />} label="待面交" value={confirmed} />
-          <SummaryChip icon={<CalendarCheck className="h-3.5 w-3.5" />} label="待收货" value={awaitingReceipt} highlight={awaitingReceipt > 0} />
-          <SummaryChip icon={<CheckCircle2 className="h-3.5 w-3.5" />} label="已完成" value={completed} />
-        </div>
+    <div className="container-page pt-5 sm:pt-8">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">交易订单</h1>
+        <Link href="/me/wallet" className="inline-flex items-center gap-2 rounded-xl bg-forest-50 px-3 py-2 text-sm font-medium text-forest-800">
+          <Wallet size={17} />我的钱包
+        </Link>
       </div>
-
-      <div className="mt-6 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        {tabs.map((item) => (
-          <Link
-            key={item.key}
-            href={item.key === "all" ? "/orders" : `/orders?tab=${item.key}`}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition",
-              tab === item.key
-                ? "border-forest-800 bg-forest-800 text-paper"
-                : "border-forest-900/10 bg-paper text-ink-soft hover:border-forest-500",
-            )}
-          >
-            {item.label}
-            <span className={cn("rounded-full px-1.5 text-[10px]", tab === item.key ? "bg-white/15" : "bg-forest-50")}>{item.count}</span>
+      <nav className="mt-4 flex gap-5 border-b border-forest-900/10 sm:gap-8" aria-label="交易角色">
+        {categories.map(item => (
+          <Link key={item.key} href={href(item.key, stage?.key)} aria-current={item.key === tab ? "page" : undefined}
+            className={cn("flex items-center gap-1 border-b-2 py-3 text-xs sm:text-sm",
+              tab === item.key ? "border-forest-800 font-bold text-forest-800" : "border-transparent text-ink-muted hover:text-forest-800")}>
+            {item.label} <span className="text-xs tabular-nums">{item.items.length}</span>
           </Link>
         ))}
-      </div>
+      </nav>
 
-      {filtered.length === 0 ? (
+      {pending && <div className="mt-3 flex items-center gap-4 text-sm text-forest-800">
+        未结算的余额订单 · {current.items.length} 笔
+        <Link className="underline" href={tab === "all" ? "/orders" : "/orders?tab=" + tab}>清除筛选</Link>
+      </div>}
+      <nav aria-label="订单进度" className="mt-3 flex flex-wrap gap-1.5">
+        {stages.map(item => {
+          const count = current.items.filter(order => item.states.includes(order.status)).length;
+          const selected = stage === item;
+          if (!count && !selected) return null;
+          return <Link key={item.key} href={href(tab, selected ? undefined : item.key)}
+            aria-current={selected ? "true" : undefined}
+            className={cn("inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-xs font-medium",
+              selected ? "bg-forest-800 text-white" : "bg-forest-50 text-forest-800 hover:bg-forest-100")}>
+            {item.label} {count}{selected && <span aria-label="取消筛选">×</span>}
+          </Link>;
+        })}
+      </nav>
+      {filtered.length === 0 && (pending || stage) ? (
+        <div className="mt-6 rounded-2xl bg-forest-50 p-8 text-center text-sm text-ink-soft">
+          当前筛选下没有订单。<Link href="/orders" className="underline">查看全部订单</Link>
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="surface mt-5 flex flex-col items-center px-6 py-16 text-center">
           <div className="grid h-16 w-16 place-items-center rounded-3xl bg-forest-50 text-forest-600">
             <CalendarCheck className="h-7 w-7" />
@@ -85,32 +109,5 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </div>
       )}
     </div>
-  );
-}
-
-function SummaryChip({
-  icon,
-  label,
-  value,
-  highlight,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: number;
-  highlight?: boolean;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs",
-        highlight
-          ? "border-[#e8c98a] bg-[#fff6e3] font-semibold text-[#80540d]"
-          : "border-forest-900/10 bg-paper text-ink-soft",
-      )}
-    >
-      {icon}
-      {label}
-      <span className={cn("font-display text-sm font-extrabold", highlight ? "text-[#80540d]" : "text-forest-900")}>{value}</span>
-    </span>
   );
 }

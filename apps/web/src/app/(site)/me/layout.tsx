@@ -14,7 +14,7 @@ export default async function MeLayout({ children }: { children: React.ReactNode
             <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">{user.name}</h1>
             <VerificationBadge status={user.verificationStatus} />
           </div>
-          <p className="mt-1 text-sm text-ink-muted">
+          <p className="mt-1 break-words text-sm text-ink-muted">
             {user.school || "青禾大学"}
             {user.campusArea ? ` · ${user.campusArea}` : ""}
             <span className="mx-2 text-forest-900/20">/</span>

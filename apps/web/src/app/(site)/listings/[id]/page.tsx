@@ -122,7 +122,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
               <div>
                 <h3 className="text-sm font-bold text-ink">交易与交付小提醒</h3>
                 <p className="mt-1.5 text-sm leading-6 text-ink-soft/85">
-                  可以选择「余额购买」直接支付，支付成功后商品立即下架，请通过站内消息和卖家协商线下交付，收到物品确认无误后到订单页点击「确认收货」；也可以沿用面交预约，见面验货后再完成交易。不要脱离平台向陌生账号转账或点击陌生链接。
+                  余额购买后商品锁定。卖家确认前可直接退款，确认后货款冻结，退款需卖家或客服同意。验货后确认收货，卖家才会收到货款。预约面交请当面验货后出示交接码。请勿站外转账。
                 </p>
                 <Link href="/safety" className="mt-2 inline-flex text-xs font-semibold text-[#8b5e12] underline underline-offset-4">
                   阅读完整安全指南
@@ -148,7 +148,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
         </div>
 
         <aside className="contents lg:sticky lg:top-24 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:flex lg:h-fit lg:flex-col lg:gap-4">
-          <div className="order-2 rounded-3xl border border-forest-900/10 bg-paper p-5 shadow-card sm:p-6">
+          <div className="order-2 min-w-0 break-words rounded-3xl border border-forest-900/10 bg-paper p-5 shadow-card sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={statusTone as "green" | "amber" | "neutral" | "red"}>
                 {LISTING_STATUS_LABEL[listing.status] ?? listing.status}

@@ -1,91 +1,92 @@
-export type OrderStatus =
-  | "pending_seller"
-  | "confirmed"
-  | "paid"
-  | "completed"
-  | "cancelled"
-  | "expired";
+export const BALANCE_OPEN = [
+  "balance_pending", "frozen", "refund_pending", "refund_rejected", "disputed",
+  "paid", // 旧版支付时已经结算，只允许确认收货
+] as const;
 
-export type OrderAction = "confirm" | "reject" | "cancel" | "complete" | "receive" | "review";
+export type OrderStatus = typeof BALANCE_OPEN[number] | "pending_seller" | "confirmed"
+  | "completed" | "refunded" | "cancelled" | "expired";
 export type OrderRole = "buyer" | "seller";
 
-export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  pending_seller: ["confirmed", "cancelled", "expired"],
-  confirmed: ["completed", "cancelled", "expired"],
-  paid: ["completed"],
-  completed: [],
-  cancelled: [],
-  expired: [],
+export const REFUND_WAIT_MS = 48 * 60 * 60 * 1000;
+export function canEscalate(status: OrderStatus, requestedAt: Date | null, now = Date.now()) {
+  return status === "refund_rejected" ||
+    (status === "refund_pending" && !!requestedAt && now >= requestedAt.getTime() + REFUND_WAIT_MS);
+}
+
+const actions = {
+  confirm: { pending_seller: "confirmed", balance_pending: "frozen" },
+  reject: { pending_seller: "cancelled" },
+  cancel: { pending_seller: "cancelled", confirmed: "cancelled" },
+  complete: { confirmed: "completed" },
+  receive: { paid: "completed", frozen: "completed" },
+  refund: { balance_pending: "refunded" },
+  request: { frozen: "refund_pending" },
+  withdraw: { refund_pending: "frozen", refund_rejected: "frozen" },
+  approve: { refund_pending: "refunded", refund_rejected: "refunded" },
+  decline: { refund_pending: "refund_rejected" },
+  escalate: { refund_pending: "disputed", refund_rejected: "disputed" },
+  resolve_refund: { disputed: "refunded" },
+  resolve_resume: { disputed: "frozen" },
+  expire: { pending_seller: "expired", confirmed: "expired" },
+  review: {},
+} as const satisfies Record<string, Partial<Record<OrderStatus, OrderStatus>>>;
+
+export type OrderAction = keyof typeof actions;
+type Actor = OrderRole | "admin" | "system";
+const roles: Record<OrderAction, Actor[]> = {
+  confirm: ["seller"], reject: ["seller"], cancel: ["buyer", "seller"], complete: ["seller"],
+  receive: ["buyer"], refund: ["buyer"], request: ["buyer"], withdraw: ["buyer"],
+  approve: ["seller"], decline: ["seller"], escalate: ["buyer"],
+  resolve_refund: ["admin"], resolve_resume: ["admin"], expire: ["system"], review: ["buyer", "seller"],
 };
+
+function destination(status: OrderStatus, action: OrderAction) {
+  const transitions: Partial<Record<OrderStatus, OrderStatus>> = actions[action];
+  return transitions[status];
+}
+
+export const ORDER_TRANSITIONS = Object.fromEntries(
+  (["pending_seller", "confirmed", ...BALANCE_OPEN, "completed", "refunded", "cancelled", "expired"] as const)
+    .map(status => [status, Array.from(new Set(Object.values(actions).flatMap(
+      (map: Partial<Record<OrderStatus, OrderStatus>>) => map[status] ?? [],
+    )))]),
+) as Record<OrderStatus, OrderStatus[]>;
 
 export function canTransitionOrder(from: OrderStatus, to: OrderStatus): boolean {
   return ORDER_TRANSITIONS[from]?.includes(to) ?? false;
 }
 
 export function isActiveOrder(status: OrderStatus): boolean {
-  return status === "pending_seller" || status === "confirmed";
+  return ORDER_TRANSITIONS[status].length > 0;
 }
 
 export function isFinalOrder(status: OrderStatus): boolean {
-  return status === "completed" || status === "cancelled" || status === "expired";
+  return !isActiveOrder(status);
 }
 
-/**
- * 面交订单推进后，商品应处于的状态。
- * 余额直购支付成功后立即锁定为已售出，等待线下交付和买家确认收货。
- */
-export function listingStatusForOrder(
-  orderStatus: OrderStatus,
-): "active" | "reserved" | "sold" {
-  if (orderStatus === "pending_seller" || orderStatus === "confirmed") return "reserved";
-  if (orderStatus === "paid" || orderStatus === "completed") return "sold";
-  return "active";
+export function listingStatusForOrder(status: OrderStatus): "active" | "reserved" | "sold" {
+  if (status === "pending_seller" || status === "confirmed") return "reserved";
+  return status === "completed" || isActiveOrder(status) ? "sold" : "active";
 }
 
-export function canPerformOrderAction(
-  status: OrderStatus,
-  action: OrderAction,
-  role: OrderRole,
-): boolean {
-  switch (action) {
-    case "confirm":
-    case "reject":
-      return role === "seller" && status === "pending_seller";
-    case "cancel":
-      return (role === "buyer" || role === "seller") && isActiveOrder(status);
-    case "complete":
-      return role === "seller" && status === "confirmed";
-    case "receive":
-      return role === "buyer" && status === "paid";
-    case "review":
-      return status === "completed";
-    default:
-      return false;
-  }
+export function canPerformOrderAction(status: OrderStatus, action: OrderAction, role: Actor): boolean {
+  if (!roles[action].includes(role)) return false;
+  return action === "review" ? status === "completed" : !!destination(status, action);
 }
 
 export function nextOrderStatus(status: OrderStatus, action: OrderAction): OrderStatus {
-  if (action === "confirm" && status === "pending_seller") return "confirmed";
-  if ((action === "reject" || action === "cancel") && isActiveOrder(status)) return "cancelled";
-  if (action === "complete" && status === "confirmed") return "completed";
-  if (action === "receive" && status === "paid") return "completed";
-  throw new Error(`无效的订单操作 ${action}，当前状态 ${status}`);
+  const next = destination(status, action);
+  if (!next) throw new Error(`无效的订单操作 ${action}，当前状态 ${status}`);
+  return next;
 }
 
-/**
- * 交接码只应让买卖双方在订单确认后看到。
- */
-export function shouldRevealHandoverCode(
-  status: OrderStatus,
-  role: OrderRole,
-): boolean {
+export function shouldRevealHandoverCode(status: OrderStatus, role: OrderRole): boolean {
   return status === "confirmed" && (role === "buyer" || role === "seller");
 }
 
 export function orderProgress(status: OrderStatus): number {
-  if (status === "pending_seller") return 33;
+  if (status === "pending_seller" || status === "balance_pending") return 33;
   if (status === "confirmed") return 66;
-  if (status === "paid") return 80;
   if (status === "completed") return 100;
-  return 0;
+  return isActiveOrder(status) ? 80 : 0;
 }

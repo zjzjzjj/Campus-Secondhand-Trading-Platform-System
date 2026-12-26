@@ -27,10 +27,10 @@ export function PostDetailActions({
   const [likeCount, setLikeCount] = useState(initialLikeCount);
   const [favorited, setFavorited] = useState(initialFavorited);
   const [favoriteCount, setFavoriteCount] = useState(initialFavoriteCount);
-  const [busy, setBusy] = useState<"like" | "favorite" | null>(null);
+  const [busy, setBusy] = useState({like: false, favorite: false});
 
   async function toggle(kind: "like" | "favorite") {
-    if (busy) return;
+    if (busy[kind]) return;
     const isLike = kind === "like";
     const wasActive = isLike ? liked : favorited;
     const next = !wasActive;
@@ -44,7 +44,7 @@ export function PostDetailActions({
       }
     };
     apply(next);
-    setBusy(kind);
+    setBusy(state => ({ ...state, [kind]: true }));
     try {
       const response = await fetch(`/api/community/posts/${postId}/${kind}`, {
         method: next ? "POST" : "DELETE",
@@ -63,7 +63,7 @@ export function PostDetailActions({
       apply(wasActive);
       toast.error(error instanceof Error ? error.message : "操作失败，请稍后再试");
     } finally {
-      setBusy(null);
+      setBusy(state => ({ ...state, [kind]: false }));
     }
   }
 
@@ -73,7 +73,7 @@ export function PostDetailActions({
         type="button"
         onClick={() => void toggle("like")}
         aria-pressed={liked}
-        disabled={busy === "like"}
+        disabled={busy.like}
         className={cn(
           "inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition active:scale-[0.98]",
           liked
@@ -90,7 +90,7 @@ export function PostDetailActions({
         type="button"
         onClick={() => void toggle("favorite")}
         aria-pressed={favorited}
-        disabled={busy === "favorite"}
+        disabled={busy.favorite}
         className={cn(
           "inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition active:scale-[0.98]",
           favorited

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Compass, PenLine, Sparkles } from "lucide-react";
+import { Sparkles, PenLine } from "lucide-react";
 import { POST_CATEGORY_LABEL } from "@campus/shared";
 import { getCurrentUser } from "@/lib/auth";
 import { getCommunityPosts } from "@/lib/community";
@@ -29,51 +29,11 @@ export default async function CommunityPage({
 
   return (
     <div className="pb-4">
-      <section className="container-page pt-5 sm:pt-8">
-        <div className="relative overflow-hidden rounded-[2rem] bg-forest-900 px-5 py-6 text-paper shadow-[0_30px_70px_-36px_rgba(16,32,25,0.78)] ring-1 ring-white/10 sm:px-9 sm:py-9">
-          <div className="hero-mesh pointer-events-none absolute inset-[-20%] opacity-85" aria-hidden />
-          <div className="paper-grid absolute inset-0 opacity-[0.13]" aria-hidden />
-          <div className="hero-float-slow pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-lime/25 blur-3xl" aria-hidden />
-          <div className="hero-float-slower pointer-events-none absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-[#8fe3d0]/25 blur-3xl" aria-hidden />
-          <div className="hero-float pointer-events-none absolute right-1/3 top-1/2 h-28 w-28 rounded-full bg-[#ffb99f]/15 blur-2xl" aria-hidden />
-          <span className="hero-spark pointer-events-none absolute right-[7%] top-8 hidden h-1.5 w-1.5 rounded-full bg-lime shadow-[0_0_12px_2px_rgba(216,242,139,0.7)] lg:block" aria-hidden />
-          <span className="hero-spark pointer-events-none absolute right-[28%] top-24 hidden h-1 w-1 rounded-full bg-[#8fe3d0] shadow-[0_0_10px_2px_rgba(143,227,208,0.7)] [animation-delay:1.4s] lg:block" aria-hidden />
-
-          <div className="relative flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-lime/25 bg-[linear-gradient(110deg,rgba(255,255,255,0.12),rgba(216,242,139,0.14),rgba(255,255,255,0.06))] px-3 py-1 text-[11px] font-medium tracking-wide text-lime shadow-[0_0_26px_-10px_rgba(216,242,139,0.6)] backdrop-blur">
-                <Compass className="h-3.5 w-3.5" />
-                青禾集市 · 校园圈
-              </div>
-              <h1 className="mt-3 font-display text-[1.7rem] font-extrabold leading-[1.2] tracking-tight sm:mt-4 sm:text-[2.35rem] lg:text-[2.5rem]">
-                刷到同学的日常，<span className="text-gradient-prism">也遇见喜欢的闲置。</span>
-              </h1>
-              <p className="mt-2.5 max-w-xl text-[13px] leading-6 text-forest-50/75 sm:mt-3 sm:text-[15px]">
-                学习经验、实习日常、食堂探店、找搭子，还有正在出清的好物。分享一点真实校园生活，让内容和好物都被看见。
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-              <ButtonLink
-                href="/community/new"
-                variant="lime"
-                size="lg"
-                className="h-10 rounded-full bg-[linear-gradient(120deg,#effad0_0%,#d8f28b_48%,#a9e6c9_100%)] px-4 text-xs shadow-[0_12px_26px_-14px_rgba(216,242,139,0.85)] hover:brightness-105 sm:h-12 sm:px-5 sm:text-sm"
-              >
-                <PenLine className="h-4 w-4" />
-                发笔记
-              </ButtonLink>
-              <ButtonLink
-                href="/listings"
-                variant="outline"
-                size="lg"
-                className="h-10 rounded-full border-white/20 bg-white/[0.06] px-4 text-xs text-paper hover:border-white/40 hover:bg-white/10 hover:text-white sm:h-12 sm:px-5 sm:text-sm"
-              >
-                <Sparkles className="h-4 w-4 text-lime" />
-                逛闲置
-              </ButtonLink>
-            </div>
-          </div>
+      <section className="container-page flex flex-wrap items-center justify-between gap-3 pt-5 sm:pt-7">
+        <h1 className="text-2xl font-bold tracking-tight text-forest-900 sm:text-3xl">校园圈</h1>
+        <div className="flex items-center gap-2">
+          <ButtonLink href="/listings" variant="outline" size="sm">逛闲置</ButtonLink>
+          <ButtonLink href="/community/new" size="sm"><PenLine size={16}/>发笔记</ButtonLink>
         </div>
       </section>
 

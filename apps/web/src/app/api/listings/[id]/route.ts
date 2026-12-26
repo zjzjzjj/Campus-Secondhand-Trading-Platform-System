@@ -29,11 +29,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const raw = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!raw) throw new AppError("请求格式不正确", 400);
 
+    if (listing.soldAt) throw new AppError("已卖出的商品不能再编辑或上架", 409);
     if (typeof raw.action === "string") {
       const { action } = actionSchema.parse(raw);
       if (action === "delete_draft") {
         if (listing.status !== "draft") throw new AppError("只能删除草稿状态的闲置", 409);
-        await db.delete(listings).where(eq(listings.id, id));
+        const [result] = await db.delete(listings).where(and(eq(listings.id, id), eq(listings.status, listing.status)));
+        if (!result.affectedRows) throw new AppError("商品状态已变更，请刷新", 409);
         return ok({ deleted: true });
       }
       if (action === "publish" || action === "restore") {
@@ -41,23 +43,25 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         if (user.verificationStatus !== "verified") throw new AppError("请先完成校园认证", 403);
         if (action === "publish" && listing.status !== "draft") throw new AppError("当前状态无法发布", 409);
         if (action === "restore" && listing.status !== "removed") throw new AppError("当前状态无法重新上架", 409);
-        await db
+        const [result] = await db
           .update(listings)
           .set({ status: "active", publishedAt: listing.publishedAt ?? new Date() })
-          .where(eq(listings.id, id));
+          .where(and(eq(listings.id, id), eq(listings.status, listing.status)));
+        if (!result.affectedRows) throw new AppError("商品状态已变更，请刷新", 409);
         return ok({ id, status: "active" });
       }
       if (action === "delist") {
         if (!["active", "draft"].includes(listing.status)) {
-          throw new AppError("交易中的商品不能直接下架，请先处理面交订单", 409);
+          throw new AppError("交易中的商品不能直接下架，请先处理交易订单", 409);
         }
-        await db.update(listings).set({ status: "removed" }).where(eq(listings.id, id));
+        const [result] = await db.update(listings).set({ status: "removed" }).where(and(eq(listings.id, id), eq(listings.status, listing.status)));
+        if (!result.affectedRows) throw new AppError("商品状态已变更，请刷新", 409);
         return ok({ id, status: "removed" });
       }
     }
 
     if (!canEditListing(listing.status, { isOwner, isAdmin })) {
-      throw new AppError("已售出的商品不能再编辑", 409);
+      throw new AppError("已卖出的商品不能再编辑", 409);
     }
     if (listing.status === "reserved") throw new AppError("有面交订单进行中，暂时不能编辑商品", 409);
     if (user.status === "banned") throw new AppError("账号已被限制", 403);
@@ -84,6 +88,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     else nextStatus = "active";
 
     await db.transaction(async (tx) => {
+      const [current] = await tx.select({ status: listings.status }).from(listings).where(eq(listings.id, id)).for("update");
+      if (current?.status !== listing.status) throw new AppError("商品状态已变更，请刷新", 409);
       await tx
         .update(listings)
         .set({
@@ -99,7 +105,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           status: nextStatus,
           publishedAt: nextStatus === "active" ? (listing.publishedAt ?? new Date()) : listing.publishedAt,
         })
-        .where(eq(listings.id, id));
+        .where(and(eq(listings.id, id), eq(listings.status, listing.status)));
       await tx.delete(listingImages).where(eq(listingImages.listingId, id));
       await tx.insert(listingImages).values(
         input.imageUrls.map((url, index) => ({
@@ -126,12 +132,13 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     if (!listing) throw new AppError("商品不存在", 404);
     if (listing.sellerId !== user.id && user.role !== "admin") throw new AppError("无权下架这件商品", 403);
     if (["reserved", "sold"].includes(listing.status)) {
-      throw new AppError("交易中或已售出的商品不能删除", 409);
+      throw new AppError("交易中或已卖出的商品不能删除", 409);
     }
-    await db
+    const [result] = await db
       .update(listings)
       .set({ status: "removed" })
-      .where(and(eq(listings.id, id)));
+      .where(and(eq(listings.id, id), eq(listings.status, listing.status)));
+    if (!result.affectedRows) throw new AppError("商品状态已变更，请刷新", 409);
     return ok({ id, status: "removed" });
   } catch (error) {
     return handleRouteError(error);

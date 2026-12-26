@@ -373,3 +373,6 @@ erDiagram
 | `meetup_orders.paid_cents` / `paid_at` | 记录余额直购实付金额与支付时间；订单 DTO 的 `priceCents` 优先取 `paidCents` |
 | `balance_transactions.type` | 新增 `income`（卖家售出货款，正数）与 `withdraw`（演示提现，负数）；买家余额购买使用 `payment` 负数流水 |
 | 种子兼容 | 既有面交种子数据不传新字段，依赖 `payment_mode` 默认值 `meetup`；重新执行 `pnpm db:seed` 后演示账号余额恢复初始值 |
+## 余额冻结与退款
+
+`0004_order_escrow.sql` 扩展订单状态、新增申请理由、申请时间、卖家回复和客服意见。以订单状态与实付金额记录尚未结算的款项，旧版 `paid` 不计入冻结汇总。详见[订单接口](api.md)。

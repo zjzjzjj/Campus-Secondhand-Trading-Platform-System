@@ -30,15 +30,16 @@ export function loadRootEnv() {
   config({ path: path.join(root, ".env.local"), override: false });
 }
 
-let pool: mysql.Pool | undefined;
+// Next 开发环境会重复加载路由模块，整个 Node 进程共用连接池。
+const shared = globalThis as typeof globalThis & { campusMarketPool?: mysql.Pool };
 let database: MySql2Database<typeof schema> | undefined;
 
 export function getPool(): mysql.Pool {
-  if (!pool) {
+  if (!shared.campusMarketPool) {
     loadRootEnv();
     const uri = process.env.DATABASE_URL;
     if (!uri) throw new Error("DATABASE_URL 未配置，请复制 .env.example 为 .env");
-    pool = mysql.createPool({
+    shared.campusMarketPool = mysql.createPool({
       uri,
       waitForConnections: true,
       connectionLimit: 10,
@@ -48,7 +49,7 @@ export function getPool(): mysql.Pool {
       allowPublicKeyRetrieval: true,
     });
   }
-  return pool;
+  return shared.campusMarketPool;
 }
 
 export function getDb(): MySql2Database<typeof schema> {
@@ -59,11 +60,10 @@ export function getDb(): MySql2Database<typeof schema> {
 }
 
 export async function closeDb() {
-  if (pool) {
-    await pool.end();
-    pool = undefined;
-    database = undefined;
-  }
+  const pool = shared.campusMarketPool;
+  shared.campusMarketPool = undefined;
+  database = undefined;
+  await pool?.end();
 }
 
 export { schema };

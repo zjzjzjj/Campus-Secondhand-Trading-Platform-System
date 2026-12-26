@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { io, type Socket } from "socket.io-client";
 import { toast } from "sonner";
-import { LISTING_STATUS_LABEL, formatPrice } from "@campus/shared";
+import { ORDER_STATUS_LABEL, LISTING_STATUS_LABEL, formatPrice } from "@campus/shared";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, VerificationBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -35,6 +35,7 @@ export type ChatMessageView = {
 };
 
 type ChatRoomProps = {
+  order: { id: string; status: string; paidCents: number | null } | null;
   conversationId: string;
   conversation: { buyerId: string; sellerId: string; role: "buyer" | "seller" };
   listing: { id: string; title: string; priceCents: number; status: string; imageUrl: string | null };
@@ -54,6 +55,7 @@ function mergeMessages(current: ChatMessageView[], incoming: ChatMessageView[]) 
 }
 
 export function ChatRoom({
+  order,
   conversationId,
   conversation,
   listing,
@@ -68,6 +70,7 @@ export function ChatRoom({
   const [uploading, setUploading] = useState(false);
   const [connected, setConnected] = useState(false);
   const messagesRef = useRef(messages);
+  const follow = useRef(true);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -121,7 +124,7 @@ export function ChatRoom({
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      endRef.current?.scrollIntoView({ block: "end" });
+      if (follow.current) endRef.current?.scrollIntoView({ block: "end" });
     }, 50);
     return () => window.clearTimeout(timer);
   }, [messages.length]);
@@ -279,14 +282,17 @@ export function ChatRoom({
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-ink">{listing.title}</p>
             <div className="mt-0.5 flex items-center gap-2">
-              <span className="font-display text-sm font-extrabold text-forest-900">{formatPrice(listing.priceCents)}</span>
+              <span className="font-display text-sm font-extrabold text-forest-900">{formatPrice(order?.paidCents ?? listing.priceCents)}</span>
               <Badge tone={listing.status === "active" ? "green" : listing.status === "reserved" ? "amber" : listing.status === "sold" ? "neutral" : "red"}>
                 {LISTING_STATUS_LABEL[listing.status] ?? listing.status}
               </Badge>
             </div>
           </div>
         </Link>
-        {conversation.role === "buyer" && listing.status === "active" ? (
+        {order && <Link href={`/orders#order-${order.id}`} className="shrink-0 text-right text-xs font-medium text-forest-700">
+          {ORDER_STATUS_LABEL[order.status]}<br/>查看订单 →
+        </Link>}
+        {conversation.role === "buyer" && listing.status === "active" && !order ? (
           <ButtonLink href={`/listings/${listing.id}`} variant="lime" size="sm" className="shrink-0">
             去申请面交
           </ButtonLink>
@@ -298,7 +304,10 @@ export function ChatRoom({
         请勿脱离站内沟通或提前转账，见面验货后再完成交接。
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_top,rgba(216,242,139,0.12),transparent_55%)] px-4 py-5">
+      <div onScroll={event => {
+        const el = event.currentTarget;
+        follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 72;
+      }} className="min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_top,rgba(216,242,139,0.12),transparent_55%)] px-4 py-5">
         {groupedMessages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
             <span className="grid h-14 w-14 place-items-center rounded-2xl bg-forest-50 text-forest-600">

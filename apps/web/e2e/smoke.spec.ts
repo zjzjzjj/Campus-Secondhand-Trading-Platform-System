@@ -12,7 +12,7 @@ test.describe("青禾集市关键路径", () => {
 test("校园圈可以刷帖、按分类筛选并点赞收藏评论", async ({ page }) => {
     await loginAs(page, "buyer");
     await page.goto("/community");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("刷到同学的日常");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("校园圈");
     await expect(page.locator("main article").first()).toBeVisible();
     expect(await page.locator("main article").count()).toBeGreaterThanOrEqual(4);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -86,8 +86,8 @@ test("校园圈可以刷帖、按分类筛选并点赞收藏评论", async ({ pa
   test("首页、搜索与商品详情可正常浏览", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("让闲置");
-    await expect(page.getByText("本周精选")).toBeVisible();
-    await expect(page.getByText("新鲜上架")).toBeVisible();
+    await expect(page.getByRole("navigation", {name:"按分类逛逛"})).toBeVisible();
+    await expect(page.getByText("最新上架")).toBeVisible();
 
     await page.goto("/listings?q=" + encodeURIComponent("耳机"));
     await expect(page.getByRole("heading", { name: /搜索结果/ })).toBeVisible();
@@ -98,12 +98,41 @@ test("校园圈可以刷帖、按分类筛选并点赞收藏评论", async ({ pa
     await expect(page.getByText("交易与交付小提醒")).toBeVisible();
   });
 
+  test("首屏动态可暂停，搜索可用，AI 按需展开", async ({ page }) => {
+    await page.goto("/");
+    const pause = page.getByRole("button", { name: "暂停光效" });
+    await pause.click();
+    await page.reload();
+    await page.getByRole("button", { name: "播放光效" }).click();
+    await expect(pause).toBeVisible();
+    const search = page.getByRole("searchbox", { name: "搜索闲置" });
+    await search.fill("耳机");
+    await page.getByRole("button", { name: "搜索", exact: true }).click();
+    await expect(page.getByText(/找到 [1-9]\d* 件在售闲置/)).toBeVisible();
+    await expect(page.getByLabel("描述你的需求")).toBeHidden();
+    if (page.viewportSize()!.width < 768) {
+      const filters = page.getByRole("button", { name: "筛选", exact: true });
+      await filters.click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+    }
+    await page.goto("/");
+    await page.getByRole("link", { name: /试试 AI 选品助手/ }).click();
+    await expect(page.getByLabel("描述你的需求")).toBeFocused();
+  });
+
   test("买家登录、查看面交订单和交接码", async ({ page }) => {
     await loginAs(page, "buyer");
     await page.goto("/orders");
     await expect(page.getByRole("heading", { name: "交易订单" })).toBeVisible();
     await expect(page.getByText("我的面交交接码")).toBeVisible();
     await expect(page.getByText("482916")).toBeVisible();
+    await page.getByRole("navigation", { name: "订单进度" }).getByRole("link", { name: /^待面交/ }).click();
+    await expect(page).toHaveURL(/stage=meetup/);
+    await expect(page.getByText("482916")).toBeVisible();
+    await page.getByRole("navigation", { name: "订单进度" }).getByRole("link", { name: /^待面交/ }).click();
+    await expect(page).not.toHaveURL(/stage=meetup/);
     await expect(page.getByText("西昊人体工学椅 M57 带脚托")).toBeVisible();
   });
 
@@ -141,6 +170,9 @@ test("校园圈可以刷帖、按分类筛选并点赞收藏评论", async ({ pa
     await loginAs(page, "admin");
     await expect(page).toHaveURL(/\/admin/);
     await expect(page.getByRole("heading", { name: "数据概览" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await page.getByRole("link", { name: /^退款介入/ }).first().click();
+    await expect(page.getByRole("heading", { name: "最近裁决" })).toBeVisible();
     await page.goto("/admin/verifications");
     await expect(page.getByRole("heading", { name: "校园认证审核" })).toBeVisible();
     await page.goto("/admin/reports");

@@ -61,7 +61,7 @@ export function PostCard({
       : listing?.status === "reserved"
         ? "已预约"
         : listing?.status === "sold"
-          ? "已售出"
+          ? "已卖出"
           : "";
 
   return (

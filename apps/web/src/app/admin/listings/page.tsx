@@ -11,7 +11,7 @@ const statusTabs = [
   { key: "all", label: "全部" },
   { key: "active", label: "在售" },
   { key: "reserved", label: "已预约" },
-  { key: "sold", label: "已售出" },
+  { key: "sold", label: "已卖出" },
   { key: "removed", label: "已下架" },
   { key: "draft", label: "草稿" },
 ];

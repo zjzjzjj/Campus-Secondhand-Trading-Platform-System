@@ -7,6 +7,8 @@ describe("web utilities", () => {
     expect(safeNextPath("/listings/l_01?from=login")).toBe("/listings/l_01?from=login");
     expect(safeNextPath("https://evil.example.com")).toBe("/");
     expect(safeNextPath("//evil.example.com")).toBe("/");
+    expect(safeNextPath("/\\outside.test")).toBe("/");
+    expect(safeNextPath("/\t/other.test")).toBe("/");
     expect(safeNextPath(null, "/admin")).toBe("/admin");
   });
 

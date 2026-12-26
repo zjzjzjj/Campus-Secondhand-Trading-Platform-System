@@ -1,12 +1,13 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
-import { balanceTransactions, getDb, users } from "@campus/db";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { balanceTransactions, getDb, meetupOrders, users } from "@campus/db";
 import { AppError } from "./api";
-import { yuanToCents } from "@campus/shared";
+import { BALANCE_OPEN, yuanToCents } from "@campus/shared";
 
 export type WalletTransactionDTO = {
   id: string;
+  orderId?: string | null;
   type: "recharge" | "gift" | "payment" | "refund" | "adjust" | "income" | "withdraw";
   amountCents: number;
   balanceAfterCents: number;
@@ -24,13 +25,17 @@ export async function getBalanceCents(userId: string) {
   return rows[0].balanceCents;
 }
 
-export async function getWallet(userId: string) {
+export async function getWallet(userId: string, orderId?: string) {
   const db = getDb();
   const [userRows, txRows] = await Promise.all([
     db.select({ balanceCents: users.balanceCents }).from(users).where(eq(users.id, userId)).limit(1),
     db
       .select({
         id: balanceTransactions.id,
+        // 新版订单流水以“ · 订单 UUID”结尾，旧版无法可靠对应，不猜测。
+        orderId: sql<string | null>`case when ${balanceTransactions.type} in ('payment','refund','income')
+          and left(right(${balanceTransactions.description},39),3) = ' · '
+          then right(${balanceTransactions.description},36) end`,
         type: balanceTransactions.type,
         amountCents: balanceTransactions.amountCents,
         balanceAfterCents: balanceTransactions.balanceAfterCents,
@@ -38,12 +43,27 @@ export async function getWallet(userId: string) {
         createdAt: balanceTransactions.createdAt,
       })
       .from(balanceTransactions)
-      .where(eq(balanceTransactions.userId, userId))
+      .where(and(
+        eq(balanceTransactions.userId, userId),
+        orderId ? sql`right(${balanceTransactions.description},39) = ${" · " + orderId}` : undefined,
+      ))
       .orderBy(desc(balanceTransactions.createdAt))
       .limit(30),
   ]);
   if (!userRows[0]) throw new AppError("用户不存在", 404);
   return { balanceCents: userRows[0].balanceCents, transactions: txRows as WalletTransactionDTO[] };
+}
+
+export async function getUnsettledTotals(userId: string) {
+  const [row] = await getDb().select({
+    buying: sql<number>`coalesce(sum(if(${meetupOrders.buyerId} = ${userId}, ${meetupOrders.paidCents}, 0)), 0)`.mapWith(Number),
+    selling: sql<number>`coalesce(sum(if(${meetupOrders.sellerId} = ${userId}, ${meetupOrders.paidCents}, 0)), 0)`.mapWith(Number),
+  }).from(meetupOrders).where(and(
+    eq(meetupOrders.paymentMode, "balance"),
+    inArray(meetupOrders.status, BALANCE_OPEN.filter(s => s !== "paid")),
+    or(eq(meetupOrders.sellerId, userId), eq(meetupOrders.buyerId, userId)),
+  ));
+  return row;
 }
 
 export async function rechargeWallet(userId: string, amountYuan: number) {

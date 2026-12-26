@@ -18,13 +18,19 @@ export const LISTING_STATUS_LABEL: Record<string, string> = {
   draft: "草稿",
   active: "在售",
   reserved: "已预约",
-  sold: "已售出",
+  sold: "已卖出",
   removed: "已下架",
 };
 
 export const ORDER_STATUS_LABEL: Record<string, string> = {
   pending_seller: "待卖家确认",
   confirmed: "待面交",
+  balance_pending: "待卖家确认",
+  frozen: "待收货",
+  refund_pending: "退款待处理",
+  refund_rejected: "卖家已拒绝退款",
+  disputed: "客服介入中",
+  refunded: "已退款",
   paid: "待收货",
   completed: "已完成",
   cancelled: "已取消",
@@ -34,6 +40,12 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
 export const ORDER_STATUS_HINT: Record<string, string> = {
   pending_seller: "等待卖家确认这次面交申请",
   confirmed: "双方按约定时间地点当面验货交易",
+  balance_pending: "已付款，卖家确认前买家可无理由直接退款",
+  frozen: "款项已冻结，买家确认收货后转入卖家余额",
+  refund_pending: "等待卖家处理退款，款项继续冻结",
+  refund_rejected: "可继续协商、撤回申请或申请客服介入，款项仍冻结",
+  disputed: "客服正在处理，款项仍冻结。请在站内消息中补充凭证",
+  refunded: "实付金额已全额退回买家余额",
   paid: "已支付成功，请和卖家协商线下交付，收到物品后确认收货",
   completed: "交易已完成，可以互相评价",
   cancelled: "订单已取消，商品重新上架",

@@ -13,7 +13,6 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <MobileNav
         isLoggedIn={Boolean(user)}
         unreadMessages={unread.messages}
-        unreadNotifications={unread.notifications}
       />
     </div>
   );

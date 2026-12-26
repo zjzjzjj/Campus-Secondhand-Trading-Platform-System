@@ -247,7 +247,7 @@ export function ListingForm({
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-base font-bold text-ink">实物图片</h2>
-              <p className="mt-1 text-xs text-ink-muted">第一张会作为封面，最多 {MAX_LISTING_IMAGES} 张，上传后自动压缩为 WebP。</p>
+              <p className="mt-1 text-xs text-ink-muted">第一张按 4 ∶ 3 居中裁切作为封面，最多 {MAX_LISTING_IMAGES} 张，上传后自动压缩为 WebP。</p>
             </div>
             <span className="shrink-0 rounded-full bg-forest-50 px-2.5 py-1 text-xs font-semibold text-forest-700">
               {images.length}/{MAX_LISTING_IMAGES}
@@ -256,7 +256,7 @@ export function ListingForm({
 
           <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
             {images.map((url, index) => (
-              <div key={url} className="group relative aspect-square overflow-hidden rounded-2xl border border-forest-900/10 bg-forest-50">
+              <div key={url} className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-forest-900/10 bg-forest-50">
                 <img src={url} alt={`已上传图片 ${index + 1}`} className="h-full w-full object-cover" />
                 {index === 0 ? (
                   <span className="absolute left-2 top-2 rounded-full bg-forest-900/85 px-2 py-0.5 text-[10px] font-medium text-white">封面</span>
@@ -277,7 +277,7 @@ export function ListingForm({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                className="flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-forest-700/20 bg-forest-50/50 text-ink-muted transition hover:border-forest-500 hover:bg-forest-50 hover:text-forest-800 disabled:opacity-60"
+                className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-forest-700/20 bg-forest-50/50 text-ink-muted transition hover:border-forest-500 hover:bg-forest-50 hover:text-forest-800 disabled:opacity-60"
               >
                 {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <ImagePlus className="h-6 w-6" />}
                 <span className="text-[11px] font-medium">{uploading ? "上传中…" : "添加图片"}</span>

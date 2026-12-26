@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Heart, LayoutDashboard, ListChecks, LogOut, NotebookPen, PenLine, ShieldCheck, UserRound } from "lucide-react";
+import { ChevronDown, Heart, LayoutDashboard, ListChecks, LogOut, NotebookPen, PenLine, ShieldCheck, ShoppingBag, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import { VerificationBadge } from "@/components/ui/badge";
@@ -29,8 +29,17 @@ export function UserMenu({
     const onClick = (event: MouseEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
     };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !ref.current?.querySelector("[role=menu]")) return;
+      setOpen(false);
+      ref.current.querySelector("button")?.focus();
+    };
     document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   async function logout() {
@@ -55,6 +64,7 @@ export function UserMenu({
         onClick={() => setOpen((value) => !value)}
         className="flex items-center gap-1.5 rounded-full border border-forest-900/10 bg-paper py-1 pl-1 pr-2 transition hover:border-forest-700/30 hover:shadow-soft"
         aria-expanded={open}
+        aria-label="账户菜单"
         aria-haspopup="menu"
       >
         <Avatar name={user.name} src={user.avatarUrl} size="sm" />
@@ -62,7 +72,7 @@ export function UserMenu({
       </button>
       {open ? (
         <div
-          className="absolute right-0 top-12 z-50 w-64 overflow-hidden rounded-2xl border border-forest-900/10 bg-paper p-2 shadow-lift"
+          className="absolute right-0 top-12 z-50 max-h-[calc(100dvh-10rem)] w-64 overflow-y-auto rounded-2xl border border-forest-900/10 bg-paper p-2 shadow-lift"
           role="menu"
         >
           <div className="rounded-xl bg-forest-50/70 px-3 py-2.5">
@@ -80,6 +90,12 @@ export function UserMenu({
           <div className="mt-1.5 space-y-0.5 text-sm">
             <MenuLink href="/me" icon={<UserRound className="h-4 w-4" />} onClick={() => setOpen(false)}>
               个人中心
+            </MenuLink>
+            <MenuLink href="/orders" icon={<ShoppingBag className="h-4 w-4" />} onClick={() => setOpen(false)}>
+              交易订单
+            </MenuLink>
+            <MenuLink href="/me/wallet" icon={<Wallet className="h-4 w-4" />} onClick={() => setOpen(false)}>
+              我的钱包
             </MenuLink>
             <MenuLink href={`/community/user/${user.id}`} icon={<NotebookPen className="h-4 w-4" />} onClick={() => setOpen(false)}>
               我的校园圈

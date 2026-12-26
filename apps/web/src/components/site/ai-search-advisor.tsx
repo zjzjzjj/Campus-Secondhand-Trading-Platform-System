@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Loader2, Sparkles, WandSparkles } from "lucide-react";
 import type { ListingCardData } from "@/lib/listings";
@@ -24,6 +24,18 @@ const QUICK_PROMPTS = [
 ];
 
 export function AiSearchAdvisor({ initialQuery = "" }: { initialQuery?: string }) {
+  const details = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const open = () => {
+      if (location.hash !== "#ai-advisor" || !details.current) return;
+      details.current.open = true;
+      details.current.querySelector("input")?.focus({ preventScroll: true });
+      details.current.scrollIntoView({ block: "start" });
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
   const [query, setQuery] = useState(initialQuery);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +66,12 @@ export function AiSearchAdvisor({ initialQuery = "" }: { initialQuery?: string }
   }
 
   return (
-    <section id="ai-advisor" className="mt-7 scroll-mt-24" aria-label="AI 选品助手">
+    <details ref={details} id="ai-advisor" className="group/advisor mt-2 scroll-mt-20">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-forest-700">
+        <Sparkles size={16}/>AI 选品助手
+        <span className="text-xs font-normal text-ink-muted group-open/advisor:hidden">按预算和用途帮你挑选 ＋</span>
+        <span className="hidden text-xs group-open/advisor:inline">收起 ↑</span>
+      </summary>
       <div className="relative overflow-hidden rounded-[28px] bg-[linear-gradient(125deg,#0d2b20_0%,#174c37_48%,#2c6b4a_100%)] p-[1px] shadow-[0_20px_50px_-24px_rgba(16,58,40,0.55)]">
         <div className="relative overflow-hidden rounded-[27px] px-5 py-6 text-paper sm:px-8 sm:py-7">
           <div
@@ -208,6 +225,6 @@ export function AiSearchAdvisor({ initialQuery = "" }: { initialQuery?: string }
           </div>
         </div>
       ) : null}
-    </section>
+    </details>
   );
 }

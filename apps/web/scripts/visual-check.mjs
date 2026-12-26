@@ -52,6 +52,7 @@ try {
   await shot(page, "new-listings", { fullPage: true });
   if (!(await page.getByRole("heading", { name: /说说你的身份和目标/ }).count())) issues.push("desktop-listings: 缺少 AI 选品助手标题");
 
+  await page.locator("#ai-advisor summary").click();
   const aiInput = page.getByLabel("描述你的需求");
   await aiInput.fill("我是大三计算机专业的，准备考研");
   await page.getByRole("button", { name: /帮我选一选/ }).click();
@@ -143,6 +144,7 @@ try {
   await shot(m, "new-mobile-home", { fullPage: true });
   await m.goto(`${BASE}/listings`, { waitUntil: "networkidle" });
   await shot(m, "new-mobile-listings");
+  await m.locator("#ai-advisor summary").click();
   await m.getByLabel("描述你的需求").fill("刚搬进宿舍，想布置一下书桌");
   await m.getByRole("button", { name: /帮我选一选/ }).click();
   await m.getByText("选品建议", { exact: false }).waitFor({ state: "visible", timeout: 90000 });

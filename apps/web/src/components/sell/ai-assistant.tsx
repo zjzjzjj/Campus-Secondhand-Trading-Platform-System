@@ -126,13 +126,7 @@ export function AiListingAssistant({
       if (!response.ok || !json.ok) throw new Error(json.error ?? "AI 识图暂时不可用，请稍后再试");
       const data = json.data as VisionListingResult;
       setVisionResult(data);
-      const hasExisting = title.trim().length > 0 || description.trim().length > 0;
-      if (!hasExisting) {
-        applyVisionResult(data);
-        toast.success("已根据图片自动填入标题、描述、分类与成色");
-      } else {
-        toast.success("识图文案已生成，可在下方预览并采用");
-      }
+      toast.success("识图文案已生成，请对照原内容后选择要采用的字段");
     } catch (err) {
       const message = err instanceof Error ? err.message : "AI 识图暂时不可用，请稍后再试";
       setError(message);
@@ -234,7 +228,7 @@ export function AiListingAssistant({
                 <ScanSearch className="h-3.5 w-3.5" /> 图片识图写作
               </p>
               <p className="mt-1 text-[11px] leading-5 text-paper/65">
-                看实物图自动写出标题、描述、分类和成色建议，并可自动填入表单。
+                看实物图自动写出标题、描述、分类和成色建议，可选择填入表单。
               </p>
             </div>
             <button
@@ -255,7 +249,7 @@ export function AiListingAssistant({
           <p className="mt-2 text-[11px] leading-5 text-paper/50">
             {images.length === 0
               ? "先在上方「实物图片」上传至少一张照片，即可一键识图生成文案。"
-              : `将识别前 ${Math.min(images.length, 4)} 张实物图片，约 10–35 秒完成（高峰期会自动重试）；生成后自动填入标题、描述、分类与成色建议，请按实物核对。`}
+              : `将识别前 ${Math.min(images.length, 4)} 张实物图片，约 10–35 秒完成（高峰期会自动重试）；生成后可分别采用标题、描述、分类与成色建议，请按实物核对。`}
           </p>
         </div>
 
@@ -321,10 +315,21 @@ export function AiListingAssistant({
                 {visionResult.categoryName} · {CONDITION_LABEL[visionResult.condition] ?? visionResult.condition}
               </span>
             </div>
+            <div className="mt-3 space-y-1 rounded-xl bg-cream p-3 text-xs leading-5">
+              <strong>当前内容</strong>
+              <p>{title || "未填写标题"} · {categoryName} · {CONDITION_LABEL[condition]}</p>
+              <p className="max-h-32 overflow-auto whitespace-pre-wrap">{description || "未填写描述"}</p>
+            </div>
             <p className="mt-2 text-sm font-bold leading-6 text-ink">{visionResult.title}</p>
             <p className="mt-1.5 max-h-44 overflow-y-auto whitespace-pre-wrap text-sm leading-6 text-ink-soft">
               {visionResult.description}
             </p>
+            <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold text-forest-700">
+              <button type="button" onClick={() => onApplyTitle(visionResult.title)}>仅用标题</button>
+              <button type="button" onClick={() => onApplyDescription(visionResult.description)}>仅用描述</button>
+              <button type="button" onClick={() => onApplyCategoryId(visionResult.categoryId)}>仅用分类</button>
+              <button type="button" onClick={() => onApplyCondition(visionResult.condition)}>仅用成色</button>
+            </div>
             {visionResult.conditionNote ? (
               <p className="mt-2 rounded-xl bg-cream px-3 py-2 text-[11px] leading-5 text-ink-muted">
                 成色提醒：{visionResult.conditionNote}
@@ -346,7 +351,7 @@ export function AiListingAssistant({
                 )}
               >
                 <Check className="h-3.5 w-3.5" />
-                {visionApplied ? "已填入表单" : "采用生成内容"}
+                {visionApplied ? "已填入表单" : "采用以上四项"}
               </button>
               <button
                 type="button"
@@ -421,6 +426,7 @@ export function AiListingAssistant({
                   <span className="text-[10px] text-ink-muted">{result.description.length} 字</span>
                 </div>
                 <p className="mt-2 max-h-44 overflow-y-auto whitespace-pre-wrap text-sm leading-6 text-ink-soft">
+                  {description && description !== result.description && <span className="mb-3 block border-b pb-2 text-ink-muted">原描述 · {description}</span>}
                   {result.description}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">

@@ -117,7 +117,7 @@ export async function requireAdmin(): Promise<SessionUser> {
   return user;
 }
 
-export async function getUnreadCounts(userId: string) {
+export const getUnreadCounts = cache(async (userId: string) => {
   const db = getDb();
   const [conversationRows, notificationRows] = await Promise.all([
     db
@@ -139,4 +139,4 @@ export async function getUnreadCounts(userId: string) {
     0,
   );
   return { messages, notifications: Number(notificationRows[0]?.count ?? 0) };
-}
+});

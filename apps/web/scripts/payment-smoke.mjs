@@ -81,54 +81,99 @@ const buyerAfterFail = (await buyer.get("/api/wallet")).json?.data;
 const sellerAfterFail = (await seller.get("/api/wallet")).json?.data;
 check(buyerAfterFail?.balanceCents === 52000 && sellerAfterFail?.balanceCents === 128000, "余额不足扣款失败时双方余额不变");
 const l01 = await buyer.req("GET", "/listings/l_01");
-check(l01.status === 200 && l01.text.includes("余额购买") && !l01.text.includes("已售出"), "余额不足时商品仍在售并保留余额购买入口");
+check(l01.status === 200 && l01.text.includes("余额购买") && !l01.text.includes("已卖出"), "余额不足时商品仍在售并保留余额购买入口");
 
-console.log("\n[3] 余额直购 l_06（Keychron K3，95 元，卖家 u_seller）");
+console.log("\n[3] 余额直购 l_06（Anker，95 元，卖家 u_seller）");
+const admin = new Client("admin");
+await login(admin, "admin@demo.edu.cn");
+const buyAgain = async () => (await buyer.post("/api/orders/purchase", { listingId: "l_06" })).json.data.id;
+const refund = (client, id, action, requestedAt, reason) =>
+  client.post(`/api/orders/${id}/refund`, { action, requestedAt, reason });
+const orderFor = async id => (await buyer.get("/api/orders")).json.data.orders.find(order => order.id === id);
+const balance = async client => (await client.get("/api/wallet")).json.data.balanceCents;
+const direct = await buyAgain();
+const returns = await Promise.all([refund(buyer, direct, "refund"), refund(buyer, direct, "refund")]);
+check(returns.filter(r => r.status === 200).length === 1 && await balance(buyer) === 52000, "确认前并发退款只退一次");
+check((await seller.post(`/api/orders/${direct}/confirm`)).status === 409, "已退款不能确认交易");
+const raceId = await buyAgain();
+const [confirmation, cancellation] = await Promise.all([
+  seller.post(`/api/orders/${raceId}/confirm`), refund(buyer, raceId, "refund"),
+]);
+check([confirmation.status, cancellation.status].sort().join() === "200,409", "同时确认与直接退款只允许一方成功");
+if (confirmation.status === 200) {
+  await refund(buyer, raceId, "request", undefined, "取消交易");
+  await refund(seller, raceId, "approve", (await orderFor(raceId)).refundRequestedAt);
+}
+check(await balance(buyer) === 52000 && await balance(seller) === 128000, "并发处理后资金守恒");
+for (const mode of ["approve", "resolve_refund", "resolve_resume"]) {
+  const id = await buyAgain();
+  check((await seller.post(`/api/orders/${id}/confirm`)).json.data.status === "frozen", "退款后可重新购买并确认");
+  check((await refund(buyer, id, "refund")).status === 409, "确认后禁止直接退款");
+  check((await refund(buyer, id, "request", undefined, "无法交付")).json.data.status === "refund_pending", "发起协商退款");
+  const at = (await orderFor(id)).refundRequestedAt;
+  check((await buyer.post(`/api/orders/${id}/receive`)).status === 409 && await balance(buyer) === 42500, "协商中冻结货款，不能确认收货");
+  check((await refund(buyer, id, "approve", at)).status === 409, "买家不能自行同意");
+  check((await refund(buyer, id, "escalate", at)).status === 409, "卖家未拒绝且未满 48 小时不能介入");
+  if (mode === "approve") {
+    check((await refund(seller, id, mode, at)).json.data.status === "refunded", "卖家同意退款");
+  } else {
+    check((await refund(seller, id, "decline", at, "已约好时间")).status === 200, "卖家拒绝并说明原因");
+    check((await refund(buyer, id, "escalate", at)).json.data.status === "disputed", "买家申请客服介入");
+    check((await refund(seller, id, mode, at, "越权")).status === 403, "卖家不能裁决");
+    check((await admin.get("/admin/refunds")).text.includes(id), "客服后台显示争议订单");
+    check((await refund(admin, id, mode, at, "核实站内消息")).status === 200, "客服处理争议");
+    if (mode === "resolve_resume") {
+      check((await orderFor(id)).status === "frozen" && await balance(seller) === 128000, "驳回后继续冻结");
+      check((await refund(buyer, id, "request", undefined, "补充凭证")).status === 200, "补充材料后再次协商");
+      check((await refund(seller, id, "approve", at)).status === 409, "不能用旧申请同意新退款");
+      await refund(seller, id, "approve", (await orderFor(id)).refundRequestedAt);
+    }
+  }
+  check(await balance(buyer) === 52000 && await balance(seller) === 128000, "退款后双方余额正确");
+}
 res = await buyer.post("/api/orders/purchase", { listingId: "l_06", note: "今天傍晚图书馆交付可以吗" });
-check(res.status === 201 && res.json?.data?.status === "paid", "买家余额支付成功并生成待收货订单", `status=${res.status} ${res.text.slice(0, 120)}`);
+check(res.status === 201 && res.json?.data?.status === "balance_pending", "买家余额支付成功并生成待卖家确认订单", `status=${res.status} ${res.text.slice(0, 120)}`);
 const purchaseOrderId = res.json?.data?.id;
 check(res.json?.data?.priceCents === 9500, "订单记录实付金额 95 元");
 
 const buyerWallet1 = (await buyer.get("/api/wallet")).json?.data;
 const sellerWallet1 = (await seller.get("/api/wallet")).json?.data;
 check(buyerWallet1?.balanceCents === 52000 - 9500, "买家余额减少 95 元（520 → 425）", `balance=${buyerWallet1?.balanceCents}`);
-check(sellerWallet1?.balanceCents === 128000 + 9500, "卖家余额增加 95 元（1280 → 1375）", `balance=${sellerWallet1?.balanceCents}`);
-const buyerPayTx = buyerWallet1?.transactions?.[0];
-const sellerIncomeTx = sellerWallet1?.transactions?.[0];
-check(
-  buyerPayTx?.type === "payment" && buyerPayTx?.amountCents === -9500 && buyerPayTx?.balanceAfterCents === 42500,
-  "买家新增一笔 -95 元订单支付流水",
-  JSON.stringify(buyerPayTx),
-);
-check(
-  sellerIncomeTx?.type === "income" && sellerIncomeTx?.amountCents === 9500 && sellerIncomeTx?.balanceAfterCents === 137500,
-  "卖家新增一笔 +95 元售出货款流水",
-  JSON.stringify(sellerIncomeTx),
-);
+check(sellerWallet1?.balanceCents === 128000, "卖家余额不变", `balance=${sellerWallet1?.balanceCents}`);
+
+check(!sellerWallet1.transactions.some(tx => tx.type === "income"), "付款时未产生卖家收入");
+check(buyerWallet1.transactions.some(tx => tx.type === "payment" && tx.amountCents === -9500 && tx.balanceAfterCents === 42500), "买家支付流水正确");
 
 const l06 = await buyer.req("GET", "/listings/l_06");
-check(l06.status === 200 && l06.text.includes("已售出") && !l06.text.includes("余额购买 ·"), "支付成功后商品立即下架并显示已售出");
+check(l06.status === 200 && l06.text.includes("已卖出") && !l06.text.includes("余额购买 ·"), "支付成功后商品立即下架并显示已卖出");
 const search06 = await buyer.get(`/api/listings?q=${encodeURIComponent("Anker 20000mAh")}`);
-check(!(search06.json?.data?.items ?? []).some((item) => item.id === "l_06"), "已售出商品不再出现在逛闲置搜索列表中");
+check(!(search06.json?.data?.items ?? []).some((item) => item.id === "l_06"), "已卖出商品不再出现在逛闲置搜索列表中");
 res = await buyer.post("/api/orders/purchase", { listingId: "l_06" });
-check(res.status === 409, "已售出商品不能重复购买", `status=${res.status}`);
+check(res.status === 409, "已卖出商品不能重复购买", `status=${res.status}`);
 
 const buyerOrders1 = (await buyer.get("/api/orders")).json?.data?.orders ?? [];
 const sellerOrders1 = (await seller.get("/api/orders")).json?.data?.orders ?? [];
 const bOrder1 = buyerOrders1.find((order) => order.id === purchaseOrderId);
 const sOrder1 = sellerOrders1.find((order) => order.id === purchaseOrderId);
 check(
-  bOrder1?.status === "paid" && bOrder1?.paymentMode === "balance" && bOrder1?.paidCents === 9500 && bOrder1?.handoverCode == null,
-  "买家订单列表显示待收货、余额购买与实付金额，不返回交接码",
+  bOrder1?.status === "balance_pending" && bOrder1?.paymentMode === "balance" && bOrder1?.paidCents === 9500 && bOrder1?.handoverCode == null,
+  "买家订单列表显示待卖家确认、余额购买与实付金额，不返回交接码",
   JSON.stringify(bOrder1),
 );
-check(sOrder1?.status === "paid" && sOrder1?.paymentMode === "balance" && sOrder1?.role === "seller", "卖家订单列表同步出现待收货订单");
+check(sOrder1?.status === "balance_pending" && sOrder1?.paymentMode === "balance" && sOrder1?.role === "seller", "卖家订单列表同步出现待卖家确认订单");
 
 console.log("\n[4] 协商交付与确认收货、互评");
+check((await buyer.post(`/api/orders/${purchaseOrderId}/receive`)).status === 409, "买家不能提前收货");
+check((await buyer.post(`/api/orders/${purchaseOrderId}/confirm`)).status === 409, "买家不能代卖家确认");
+await seller.post(`/api/orders/${purchaseOrderId}/confirm`);
+check(await balance(seller) === 128000, "确认后卖家余额不变");
 res = await seller.post(`/api/orders/${purchaseOrderId}/receive`);
 check(res.status === 403, "卖家不能替买家确认收货", `status=${res.status}`);
 res = await buyer.post(`/api/orders/${purchaseOrderId}/receive`);
 check(res.status === 200 && res.json?.data?.status === "completed", "买家确认收货成功，订单完成", `status=${res.status}`);
+check(await balance(seller) === 137500, "确认收货后卖家入账");
+check((await seller.get("/api/wallet")).json.data.transactions.filter(tx => tx.type === "income" && tx.amountCents === 9500).length === 1, "卖家收入流水唯一");
+check((await refund(buyer, purchaseOrderId, "request", undefined, "测试")).status === 409, "交易完成不能退款");
 const buyerOrders2 = (await buyer.get("/api/orders")).json?.data?.orders ?? [];
 const completedOrder = buyerOrders2.find((order) => order.id === purchaseOrderId);
 check(completedOrder?.status === "completed" && completedOrder?.completedAt, "确认收货后订单状态更新为已完成");
@@ -147,11 +192,12 @@ check(created.length === 1 && conflicts.length === 9, `10 个并发购买请求�
 const buyerWallet2 = (await buyer.get("/api/wallet")).json?.data;
 const sellerWallet2 = (await seller.get("/api/wallet")).json?.data;
 check(buyerWallet2?.balanceCents === 42500 - 2800, "并发场景买家只扣款一次（425 → 397）", `balance=${buyerWallet2?.balanceCents}`);
-check(sellerWallet2?.balanceCents === 137500 + 2800, "并发场景卖家只入账一次（1375 → 1403）", `balance=${sellerWallet2?.balanceCents}`);
+check(sellerWallet2?.balanceCents === 137500, "并发下单不提前入账", `balance=${sellerWallet2?.balanceCents}`);
 const concurrentOrderId = created[0]?.json?.data?.id;
 const payment07Count = buyerWallet2?.transactions?.filter((tx) => tx.description.includes("高等数学同济第七版")).length ?? 0;
 check(payment07Count === 1, "并发场景仅产生一笔 l_07 支付流水", `count=${payment07Count}`);
 if (concurrentOrderId) {
+  await seller.post(`/api/orders/${concurrentOrderId}/confirm`);
   res = await buyer.post(`/api/orders/${concurrentOrderId}/receive`);
   check(res.status === 200, "并发成交订单可由买家确认收货", `status=${res.status}`);
 }

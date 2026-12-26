@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb, listings } from "@campus/db";
 import { adminListingSchema } from "@campus/shared";
 import { AppError, handleRouteError, ok, parseJson, requireApiAdmin } from "@/lib/api";
@@ -16,13 +16,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const listing = rows[0];
     if (!listing) throw new AppError("商品不存在", 404);
     const remove = input.action === "remove";
+    if (!remove && listing.soldAt) throw new AppError("已卖出的商品不能恢复上架", 409);
     if (!remove && !["removed", "draft"].includes(listing.status)) {
       throw new AppError("当前状态无需恢复", 400);
     }
-    await db
+    const [result] = await db
       .update(listings)
       .set({ status: remove ? "removed" : "active", publishedAt: remove ? listing.publishedAt : (listing.publishedAt ?? new Date()) })
-      .where(eq(listings.id, id));
+      .where(and(eq(listings.id, id), eq(listings.status, listing.status)));
+    if (!result.affectedRows) throw new AppError("商品状态已变更，请刷新", 409);
     await writeAudit(
       admin.id,
       remove ? "remove_listing" : "restore_listing",

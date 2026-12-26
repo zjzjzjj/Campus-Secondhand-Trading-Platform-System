@@ -56,24 +56,26 @@ export default async function AdminDashboardPage() {
   const statCards = [
     { label: "注册用户", value: totalUsers, sub: `${verifiedUsers} 人已校园认证`, icon: <UsersRound className="h-5 w-5" />, tone: "bg-forest-50 text-forest-800", href: "/admin/users" },
     { label: "闲置总数", value: totalListings, sub: `${listingCounts.active ?? 0} 件在售 · ${listingCounts.sold ?? 0} 件已售`, icon: <PackageSearch className="h-5 w-5" />, tone: "bg-[#fff2d8] text-[#9b6a17]", href: "/admin/listings" },
-    { label: "交易订单", value: totalOrders, sub: `${orderCounts.paid ?? 0} 单待收货 · ${orderCounts.completed ?? 0} 单已完成`, icon: <CheckCircle2 className="h-5 w-5" />, tone: "bg-sky-soft text-[#265364]", href: "/admin/listings" },
-    { label: "待办事项", value: pendingVerifications + openReports, sub: `${pendingVerifications} 条认证 · ${openReports} 条举报`, icon: <ShieldCheck className="h-5 w-5" />, tone: "bg-coral-soft text-[#b34930]", href: pendingVerifications > 0 ? "/admin/verifications" : "/admin/reports" },
+    { label: "交易订单", value: totalOrders, sub: `${(orderCounts.paid ?? 0) + (orderCounts.frozen ?? 0)} 单待收货 · ${orderCounts.completed ?? 0} 单已完成`, icon: <CheckCircle2 className="h-5 w-5" />, tone: "bg-sky-soft text-[#265364]", href: "/admin/listings" },
+    { label: "待办事项", value: pendingVerifications + openReports + (orderCounts.disputed ?? 0), sub: `${pendingVerifications} 认证 · ${openReports} 举报 · ${orderCounts.disputed ?? 0} 退款`, icon: <ShieldCheck className="h-5 w-5" />, tone: "bg-coral-soft text-[#b34930]", href: orderCounts.disputed ? "/admin/refunds" : pendingVerifications > 0 ? "/admin/verifications" : "/admin/reports" },
   ];
 
   const listingBars = [
     { label: "在售", value: listingCounts.active ?? 0, color: "bg-forest-600" },
     { label: "已预约", value: listingCounts.reserved ?? 0, color: "bg-[#d8a13d]" },
-    { label: "已售出", value: listingCounts.sold ?? 0, color: "bg-forest-300" },
+    { label: "已卖出", value: listingCounts.sold ?? 0, color: "bg-forest-300" },
     { label: "草稿", value: listingCounts.draft ?? 0, color: "bg-[#9bb8c5]" },
     { label: "已下架", value: listingCounts.removed ?? 0, color: "bg-coral" },
   ];
   const maxListing = Math.max(1, ...listingBars.map((item) => item.value));
 
   const orderBars = [
-    { label: "待卖家确认", value: orderCounts.pending_seller ?? 0, color: "bg-[#d8a13d]" },
+    { label: "待卖家确认", value: (orderCounts.pending_seller ?? 0) + (orderCounts.balance_pending ?? 0), color: "bg-[#d8a13d]" },
     { label: "待面交", value: orderCounts.confirmed ?? 0, color: "bg-forest-600" },
-    { label: "待收货", value: orderCounts.paid ?? 0, color: "bg-[#4f9c7b]" },
+    { label: "待收货", value: (orderCounts.paid ?? 0) + (orderCounts.frozen ?? 0), color: "bg-[#4f9c7b]" },
     { label: "已完成", value: orderCounts.completed ?? 0, color: "bg-forest-300" },
+    { label: "退款协商中", value: (orderCounts.refund_pending ?? 0) + (orderCounts.refund_rejected ?? 0) + (orderCounts.disputed ?? 0), color: "bg-[#d8a13d]" },
+    { label: "已退款", value: orderCounts.refunded ?? 0, color: "bg-[#c9c4b5]" },
     { label: "已取消/超时", value: (orderCounts.cancelled ?? 0) + (orderCounts.expired ?? 0), color: "bg-[#c9c4b5]" },
   ];
   const maxOrder = Math.max(1, ...orderBars.map((item) => item.value));
@@ -84,11 +86,11 @@ export default async function AdminDashboardPage() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-forest-600">Overview</p>
           <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-ink">数据概览</h1>
-          <p className="mt-2 text-sm text-ink-muted">掌握集市运行情况，优先处理认证审核与违规举报。</p>
+          <p className="mt-2 text-sm text-ink-muted">查看交易进度，处理认证、举报与退款争议。</p>
         </div>
-        <div className="inline-flex items-center gap-2 rounded-full border border-forest-900/10 bg-paper px-3.5 py-2 text-xs text-ink-soft">
+        <div className="hidden items-center gap-2 rounded-full border border-forest-900/10 bg-paper px-3.5 py-2 text-xs text-ink-soft sm:inline-flex">
           <Sparkles className="h-3.5 w-3.5 text-forest-600" />
-          实时同步 · 演示数据
+          演示数据
         </div>
       </div>
 
@@ -106,7 +108,7 @@ export default async function AdminDashboardPage() {
         ))}
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <section className="surface p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <div>
@@ -152,7 +154,7 @@ export default async function AdminDashboardPage() {
         </section>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <section className="surface p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-ink">待处理举报</h2>
@@ -200,7 +202,7 @@ export default async function AdminDashboardPage() {
         </section>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Link href="/admin/verifications" className="flex items-center gap-3 rounded-2xl border border-forest-900/10 bg-paper px-4 py-4 transition hover:border-forest-500">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff2d8] text-[#9b6a17]"><ClipboardCheck className="h-5 w-5" /></span>
           <div><p className="text-sm font-semibold text-ink">认证审核</p><p className="text-xs text-ink-muted">{pendingVerifications} 条待处理</p></div>

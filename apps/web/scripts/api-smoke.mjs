@@ -211,9 +211,9 @@ check(res.status === 403, "买家不能自行核验交接码", `status=${res.sta
 res = await seller.post(`/api/orders/${orderId}/complete`, { code: handoverCode });
 check(res.status === 200, "卖家输入正确交接码完成交易", `status=${res.status} ${res.text.slice(0, 100)}`);
 res = await buyer.get(`/listings/${listingId}`);
-check(res.text.includes("已售出"), "交易完成后商品页显示已售出");
+check(res.text.includes("已卖出"), "交易完成后商品页显示已卖出");
 res = await buyer.post("/api/orders", orderBody);
-check(res.status === 409, "已售出商品不能再次预约", `status=${res.status}`);
+check(res.status === 409, "已卖出商品不能再次预约", `status=${res.status}`);
 
 console.log("\n[7] 评价、举报与后台治理");
 res = await buyer.post(`/api/orders/${orderId}/review`, { rating: 5, content: "台灯很新，卖家人很好" });

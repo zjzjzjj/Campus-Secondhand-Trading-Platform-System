@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowRight, KeyRound, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,7 +15,8 @@ const demoAccounts = [
 ];
 
 export function LoginForm({ next }: { next?: string }) {
-  const router = useRouter();
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -42,8 +42,7 @@ export function LoginForm({ next }: { next?: string }) {
       const data = await loginWith(email, password);
       toast.success(`欢迎回来，${data.name}`);
       const fallback = data.role === "admin" ? "/admin" : "/";
-      router.push(safeNextPath(next, fallback));
-      router.refresh();
+      window.location.replace(safeNextPath(next, fallback));
     } catch (err) {
       const message = err instanceof Error ? err.message : "登录失败，请重试";
       setError(message);
@@ -62,8 +61,7 @@ export function LoginForm({ next }: { next?: string }) {
       const data = await loginWith(demoEmail, "Demo123456!");
       toast.success(`已以 ${data.name} 身份登录`);
       const fallback = data.role === "admin" ? "/admin" : "/";
-      router.push(safeNextPath(next, fallback));
-      router.refresh();
+      window.location.replace(safeNextPath(next, fallback));
     } catch (err) {
       const message = err instanceof Error ? err.message : "演示账号登录失败";
       setError(message);
@@ -111,7 +109,7 @@ export function LoginForm({ next }: { next?: string }) {
           </div>
         </Field>
 
-        <Button type="submit" size="lg" className="w-full" loading={loading}>
+        <Button type="submit" size="lg" className="w-full" loading={loading} disabled={!ready || Boolean(demoLoading)}>
           登录
           {!loading ? <ArrowRight className="h-4 w-4" /> : null}
         </Button>
@@ -136,7 +134,7 @@ export function LoginForm({ next }: { next?: string }) {
                 key={account.email}
                 type="button"
                 onClick={() => quickLogin(account.email)}
-                disabled={Boolean(demoLoading)}
+                disabled={!ready || loading || Boolean(demoLoading)}
                 className="flex w-full items-center justify-between gap-3 rounded-xl border border-forest-900/10 bg-white px-3.5 py-2.5 text-left transition hover:border-forest-500 hover:bg-forest-50/40 disabled:opacity-60"
               >
                 <span>

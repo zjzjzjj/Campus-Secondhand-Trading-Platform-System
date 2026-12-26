@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Filter, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import {
   CAMPUS_AREAS,
   CONDITIONS,
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/button";
 import { ListingGrid } from "@/components/site/listing-card";
 import { CategoryIcon } from "@/components/site/category-icon";
+import { MobileFilters } from "@/components/site/mobile-filters";
 import { AiSearchAdvisor } from "@/components/site/ai-search-advisor";
 
 export const metadata: Metadata = { title: "逛闲置" };
@@ -81,37 +82,17 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
   const pages = pageRange(result.totalPages, page, 1);
 
   return (
-    <div className="container-page pt-6 sm:pt-8">
-      <nav className="flex items-center gap-1.5 text-xs text-ink-muted" aria-label="面包屑">
-        <Link href="/" className="hover:text-forest-800">首页</Link>
-        <ChevronRight className="h-3 w-3" />
-        <span className="text-ink-soft">逛闲置</span>
-        {currentCategory ? (
-          <>
-            <ChevronRight className="h-3 w-3" />
-            {currentParent ? (
-              <>
-                <Link href={`/listings?category=${currentParent.slug}`} className="hover:text-forest-800">
-                  {currentParent.name}
-                </Link>
-                <ChevronRight className="h-3 w-3" />
-              </>
-            ) : null}
-            <span className="text-forest-800">{currentCategory.name}</span>
-          </>
-        ) : null}
-      </nav>
-
-      <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div className="container-page pt-4 sm:pt-6">
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink">
+          <h1 className="break-all font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
             <span className="text-gradient-ink">
               {currentCategory ? currentCategory.name : params.q ? `“${params.q}” 的搜索结果` : "逛闲置"}
             </span>
           </h1>
           <p className="mt-1.5 text-sm text-ink-muted">
             {params.q
-              ? "没有找到想要的？换个关键词，或者少选几个筛选条件。"
+              ? result.total ? `找到 ${result.total} 件在售闲置` : "换个关键词，或者少选几个筛选条件。"
               : currentParent
                 ? `${currentParent.name} · 当前共有 ${result.total} 件在售闲置`
                 : currentCategory
@@ -120,7 +101,8 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
           </p>
         </div>
 
-        <form action="/listings" className="flex w-full max-w-md items-center gap-2 rounded-2xl border border-forest-900/10 bg-paper p-1.5 shadow-soft">
+        <form action="/listings" className="flex w-full max-w-md sm:w-1/2 items-center gap-2 rounded-2xl border border-forest-900/10 bg-paper p-1.5 shadow-soft">
+          <input type="hidden" name="sort" value={sort} />
           {params.category ? <input type="hidden" name="category" value={params.category} /> : null}
           {condition ? <input type="hidden" name="condition" value={condition} /> : null}
           {params.area ? <input type="hidden" name="area" value={params.area} /> : null}
@@ -139,9 +121,9 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
         </form>
       </div>
 
-      <AiSearchAdvisor initialQuery={params.q ?? ""} />
+      <AiSearchAdvisor key={params.q} initialQuery={params.q ?? ""} />
 
-      <div className="mt-7 grid gap-6 lg:grid-cols-[236px_1fr]">
+      <div className="mt-2 grid gap-6 lg:grid-cols-[236px_1fr]">
         <aside className="hidden lg:block">
           <div className="sticky top-24 space-y-4">
             <div className="surface p-4">
@@ -261,29 +243,26 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
         </aside>
 
         <div className="min-w-0">
-          <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-forest-900/10 bg-paper/75 p-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <div className="mb-2 flex items-center justify-between gap-1 border-y border-forest-900/10 py-1.5">
+            <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto no-scrollbar">
               {SORT_OPTIONS.map((option) => (
                 <Link
                   key={option.value}
                   href={hrefWith({ sort: option.value, page: "1" })}
                   className={cn(
-                    "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
+                    "shrink-0 rounded-full px-1.5 py-2 md:px-3.5 text-xs font-medium transition",
                     sort === option.value
                       ? "bg-forest-800 text-paper"
                       : "text-ink-soft hover:bg-forest-50",
                   )}
                 >
-                  {option.label}
+                  <span className="sm:hidden">{option.value === "price_asc" ? "价格↑" : option.value === "price_desc" ? "价格↓" : option.label}</span><span className="hidden sm:inline">{option.label}</span>
                 </Link>
               ))}
             </div>
-            <div className="flex items-center justify-between gap-2 sm:justify-end">
-              <details className="relative lg:hidden">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-forest-900/15 px-3 py-1.5 text-xs font-medium text-ink-soft">
-                  <Filter className="h-3.5 w-3.5" /> 筛选
-                </summary>
-                <div className="absolute left-0 top-9 z-30 w-72 space-y-4 rounded-2xl border border-forest-900/10 bg-paper p-4 shadow-lift">
+            <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
+              <MobileFilters key={hrefWith({})}>
+                <div className="space-y-5">
                   <div>
                     <p className="text-xs font-bold text-ink">分类</p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -346,15 +325,14 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
                     </div>
                   </div>
                 </div>
-              </details>
-              <span className="text-xs text-ink-muted">
-                共 <span className="font-semibold text-ink">{result.total}</span> 件闲置
+              </MobileFilters>
+              <span className="hidden text-xs text-ink-muted md:inline">共 <span className="font-semibold text-ink">{result.total}</span> 件闲置
               </span>
             </div>
           </div>
 
           {hasFilters ? (
-            <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
               {params.q ? (
                 <ActiveFilter label={`关键词：${params.q}`} href={hrefWith({ q: undefined, page: "1" })} />
               ) : null}
@@ -462,7 +440,7 @@ function ActiveFilter({ label, href }: { label: string; href: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex items-center gap-1.5 rounded-full border border-forest-700/20 bg-forest-50 px-3 py-1 text-xs font-medium text-forest-800 transition hover:bg-forest-100"
+      className="inline-flex min-w-0 break-all items-center gap-1.5 rounded-full border border-forest-700/20 bg-forest-50 px-3 py-1 text-xs font-medium text-forest-800 transition hover:bg-forest-100"
     >
       {label}
       <X className="h-3 w-3" />

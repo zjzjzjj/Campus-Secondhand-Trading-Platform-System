@@ -15,6 +15,13 @@ ALTER TABLE `balance_transactions` ADD CONSTRAINT `balance_transactions_user_id_
 CREATE INDEX `balance_tx_user_idx` ON `balance_transactions` (`user_id`,`created_at`);--> statement-breakpoint
 ALTER TABLE `categories` ADD CONSTRAINT `categories_parent_id_categories_id_fk` FOREIGN KEY (`parent_id`) REFERENCES `categories`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX `categories_parent_idx` ON `categories` (`parent_id`,`sort_order`);--> statement-breakpoint
+INSERT IGNORE INTO categories (id,name,slug,icon,color,sort_order,is_active) VALUES
+(1,'数码电子','digital','Smartphone','#DCEBFF',1,1),
+(2,'教材书籍','books','BookOpen','#FFEFD6',2,1),
+(3,'生活日用','daily','Lamp','#E6F2E2',3,1),
+(4,'运动户外','sports','Bike','#DDF3EF',4,1),
+(5,'美妆穿搭','fashion','Shirt','#FBE5EC',5,1),
+(6,'票券其他','others','Ticket','#ECE8FF',6,1);--> statement-breakpoint
 INSERT INTO `categories` (`id`,`name`,`slug`,`parent_id`,`icon`,`color`,`sort_order`,`is_active`) VALUES
 (11,'手机','phones',1,'Smartphone','#DCEBFF',1,1),
 (12,'平板','tablets',1,'Smartphone','#DCEBFF',2,1),

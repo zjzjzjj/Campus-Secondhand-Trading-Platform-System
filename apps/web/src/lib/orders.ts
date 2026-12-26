@@ -2,6 +2,7 @@ import "server-only";
 import { randomInt, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import {
+  auditLogs,
   balanceTransactions,
   conversations,
   getDb,
@@ -13,6 +14,8 @@ import {
   type MeetupOrder,
 } from "@campus/db";
 import {
+  BALANCE_OPEN,
+  canEscalate,
   cnDate,
   canPerformOrderAction,
   canReserveListing,
@@ -62,7 +65,7 @@ type Effect = {
 
 async function dispatchEffect(effect: Effect) {
   await Promise.all([
-    ...effect.notifications.map((item) => notify({ ...item, link: "/orders" })),
+    ...effect.notifications.map((item) => notify({ ...item, link: `/orders#order-${effect.orderId}` })),
     ...effect.participantIds.flatMap((userId) => [
       emitToUser(userId, "order:updated", { orderId: effect.orderId }),
       emitToUser(userId, "message:new", {
@@ -105,7 +108,7 @@ export async function createMeetupOrder(
       .where(
         and(
           eq(meetupOrders.listingId, listing.id),
-          inArray(meetupOrders.status, ["pending_seller", "confirmed"]),
+          inArray(meetupOrders.status, ["pending_seller", "confirmed", ...BALANCE_OPEN]),
         ),
       )
       .limit(1);
@@ -161,7 +164,7 @@ export async function createMeetupOrder(
 }
 
 /**
- * 余额直购：同一个事务里完成余额扣减、卖家入账、双方流水、订单创建与商品下架。
+ * 余额直购：同一个事务里完成买家扣款、支付流水、订单创建与商品下架。
  * 任一环节失败（余额不足、商品已被买走、并发冲突等）都会整体回滚。
  */
 export async function purchaseListing(
@@ -184,7 +187,7 @@ export async function purchaseListing(
     if (listing.status !== "active") {
       const reason =
         listing.status === "sold"
-          ? "这件闲置已售出，看看同类商品吧"
+          ? "这件闲置已卖出，看看同类商品吧"
           : listing.status === "reserved"
             ? "这件闲置正在面交预约中，暂时无法购买"
             : "这件闲置当前不可购买";
@@ -197,7 +200,7 @@ export async function purchaseListing(
       .where(
         and(
           eq(meetupOrders.listingId, listing.id),
-          inArray(meetupOrders.status, ["pending_seller", "confirmed", "paid"]),
+          inArray(meetupOrders.status, ["pending_seller", "confirmed", ...BALANCE_OPEN]),
         ),
       )
       .limit(1);
@@ -221,11 +224,10 @@ export async function purchaseListing(
       throw new AppError(`余额不足，还差 ${formatPrice(priceCents - buyerRow.balanceCents)}，请先到我的钱包充值`, 402);
     }
 
+    const orderId = randomUUID();
     const purchasedAt = new Date();
     const buyerBalanceAfter = buyerRow.balanceCents - priceCents;
-    const sellerBalanceAfter = sellerRow.balanceCents + priceCents;
     await tx.update(users).set({ balanceCents: buyerBalanceAfter }).where(eq(users.id, user.id));
-    await tx.update(users).set({ balanceCents: sellerBalanceAfter }).where(eq(users.id, listing.sellerId));
 
     await tx.insert(balanceTransactions).values([
       {
@@ -234,27 +236,17 @@ export async function purchaseListing(
         type: "payment",
         amountCents: -priceCents,
         balanceAfterCents: buyerBalanceAfter,
-        description: `购买「${listing.title}」`,
-        createdAt: purchasedAt,
-      },
-      {
-        id: randomUUID(),
-        userId: listing.sellerId,
-        type: "income",
-        amountCents: priceCents,
-        balanceAfterCents: sellerBalanceAfter,
-        description: `售出「${listing.title}」`,
+        description: `购买「${listing.title}」 · ${orderId}`,
         createdAt: purchasedAt,
       },
     ]);
 
-    const orderId = randomUUID();
     await tx.insert(meetupOrders).values({
       id: orderId,
       listingId: listing.id,
       buyerId: user.id,
       sellerId: listing.sellerId,
-      status: "paid",
+      status: "balance_pending",
       paymentMode: "balance",
       paidCents: priceCents,
       paidAt: purchasedAt,
@@ -280,7 +272,7 @@ export async function purchaseListing(
       conversation,
       senderId: user.id,
       type: "system",
-      content: `${user.name} 已用余额购买「${listing.title}」，支付 ${formatPrice(priceCents)}。请双方在这里协商线下交付时间与地点，买家收到物品后确认收货即可完成交易。`,
+      content: `${user.name} 已用余额购买「${listing.title}」，支付 ${formatPrice(priceCents)}。请卖家在订单页确认交易。确认前买家可直接退款，确认后款项冻结，买家确认收货后才会结算。`,
       senderName: user.name,
     });
     return {
@@ -302,27 +294,29 @@ export async function purchaseListing(
       {
         userId: outcome.sellerId,
         type: "order",
-        title: "闲置已售出",
-        body: `${user.name} 已支付 ${formatPrice(outcome.priceCents)} 购买「${outcome.listingTitle}」，款项已进入你的余额，请及时联系买家协商线下交付。`,
+        title: "闲置已卖出",
+        body: `${user.name} 已支付 ${formatPrice(outcome.priceCents)} 购买「${outcome.listingTitle}」，请在订单页确认交易，买家确认收货后款项到账。`,
       },
     ],
   });
 
   return {
     id: outcome.orderId,
-    status: "paid" as const,
+    status: "balance_pending" as const,
     priceCents: outcome.priceCents,
     conversationId: outcome.conversation.id,
   };
 }
 
+type OrderTx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
 type LockedOrder = { order: MeetupOrder; listingTitle: string; conversation: Conversation };
 
-async function lockOrderAndConversation(tx: any, orderId: string, userId: string): Promise<LockedOrder> {
+async function lockOrderAndConversation(tx: OrderTx, orderId: string, userId: string, arbitration = false): Promise<LockedOrder> {
   const orderRows = await tx.select().from(meetupOrders).where(eq(meetupOrders.id, orderId)).for("update");
   const order = orderRows[0] as MeetupOrder | undefined;
   if (!order) throw new AppError("交易订单不存在", 404);
-  if (order.buyerId !== userId && order.sellerId !== userId) throw new AppError("无权操作该订单", 403);
+  if (!arbitration && order.buyerId !== userId && order.sellerId !== userId) throw new AppError("无权操作该订单", 403);
   const listingRows = await tx
     .select({ title: listings.title })
     .from(listings)
@@ -336,7 +330,7 @@ async function lockOrderAndConversation(tx: any, orderId: string, userId: string
   return { order, listingTitle: listingRows[0]?.title ?? "闲置物品", conversation };
 }
 
-export async function confirmMeetupOrder(user: { id: string; name: string }, orderId: string) {
+export async function confirmOrder(user: { id: string; name: string }, orderId: string) {
   await expireStaleOrders();
   const outcome = await getDb().transaction(async (tx) => {
     const { order, listingTitle, conversation } = await lockOrderAndConversation(tx, orderId, user.id);
@@ -346,19 +340,20 @@ export async function confirmMeetupOrder(user: { id: string; name: string }, ord
     }
     const status = nextOrderStatus(order.status as OrderStatus, "confirm");
     const now = new Date();
+    const balance = status === "frozen";
     const expiresAt = new Date(Math.max(now.getTime(), order.meetupAt.getTime()) + DAY);
     await tx
       .update(meetupOrders)
-      .set({ status, confirmedAt: now, expiresAt })
-      .where(and(eq(meetupOrders.id, orderId), eq(meetupOrders.status, "pending_seller")));
+      .set({ status, confirmedAt: now, expiresAt: balance ? order.expiresAt : expiresAt })
+      .where(and(eq(meetupOrders.id, orderId), eq(meetupOrders.status, order.status)));
     const message = await appendMessage(tx, {
       conversation,
       senderId: user.id,
       type: "system",
-      content: `卖家已确认面交「${listingTitle}」，请于 ${cnDate(order.meetupAt)} 前往 ${order.meetupSpot}。交接码已生成，验货后由卖家核验。`,
+      content: balance ? `卖家已确认交易「${listingTitle}」，款项已冻结。请双方协商交付，验货后由买家确认收货。` : `卖家已确认面交「${listingTitle}」，请于 ${cnDate(order.meetupAt)} 前往 ${order.meetupSpot}。交接码已生成，验货后由卖家核验。`,
       senderName: user.name,
     });
-    return { order, listingTitle, conversation, message };
+    return { order, status, listingTitle, conversation, message };
   });
 
   await dispatchEffect({
@@ -370,11 +365,12 @@ export async function confirmMeetupOrder(user: { id: string; name: string }, ord
       {
         userId: outcome.order.buyerId,
         type: "order",
-        title: "卖家已确认面交",
-        body: `「${outcome.listingTitle}」已确认，请按约定时间前往${outcome.order.meetupSpot}。`,
+        title: outcome.order.paymentMode === "balance" ? "卖家已确认交易" : "卖家已确认面交",
+        body: outcome.order.paymentMode === "balance" ? outcome.message.content : `「${outcome.listingTitle}」已确认，请按约定时间前往${outcome.order.meetupSpot}。`,
       },
     ],
   });
+  return outcome.status;
 }
 
 async function closeActiveOrder(
@@ -500,7 +496,7 @@ export async function completeMeetupOrder(
 
 /**
  * 余额购买订单：买家收到物品后确认收货，交易完成并进入可互评状态。
- * 款项已在支付时进入卖家余额，此处不重复转账。
+ * 仅旧版 paid 订单已在支付时向卖家结算。
  */
 export async function receivePurchaseOrder(user: { id: string; name: string }, orderId: string) {
   await expireStaleOrders();
@@ -510,12 +506,13 @@ export async function receivePurchaseOrder(user: { id: string; name: string }, o
       throw new AppError("该订单为面交订单，请由卖家核验交接码完成交易", 409);
     }
     if (order.buyerId !== user.id) throw new AppError("只有买家可以确认收货", 403);
-    if (order.status !== "paid") throw new AppError("当前订单无法确认收货，可能已完成", 409);
+    if (!canPerformOrderAction(order.status, "receive", "buyer")) throw new AppError("订单尚未确认、正在退款或已经结束", 409);
+    if (order.status === "frozen") await creditOrder(tx, order, listingTitle, "income");
     const now = new Date();
     await tx
       .update(meetupOrders)
       .set({ status: "completed", completedAt: now })
-      .where(and(eq(meetupOrders.id, orderId), eq(meetupOrders.status, "paid")));
+      .where(and(eq(meetupOrders.id, orderId), eq(meetupOrders.status, order.status)));
     await tx
       .update(users)
       .set({ creditScore: sql`least(${users.creditScore} + 1, 120)` })
@@ -544,6 +541,97 @@ export async function receivePurchaseOrder(user: { id: string; name: string }, o
       },
     ],
   });
+}
+
+// 在持有订单行锁的事务中，只允许向一个账户释放实付金额。
+async function creditOrder(tx: OrderTx, order: MeetupOrder, title: string, type: "income" | "refund") {
+  const amount = order.paidCents;
+  if (!amount || amount < 0) throw new AppError("订单实付金额异常", 409);
+  const userId = type === "income" ? order.sellerId : order.buyerId;
+  const [account] = await tx.select({ balance: users.balanceCents }).from(users)
+    .where(eq(users.id, userId)).for("update");
+  if (!account) throw new AppError("收款账户不存在", 404);
+  const balanceAfterCents = account.balance + amount;
+  await tx.update(users).set({ balanceCents: balanceAfterCents }).where(eq(users.id, userId));
+  await tx.insert(balanceTransactions).values({
+    id: randomUUID(), userId, type, amountCents: amount, balanceAfterCents,
+    description: `${type === "income" ? "售出" : "退款"}「${title}」 · ${order.id}`,
+  });
+}
+
+const refundTitles = {
+  refund: "买家已直接退款",
+  request: "买家申请全额退款",
+  approve: "卖家已同意退款",
+  decline: "卖家已拒绝退款",
+  withdraw: "买家已撤回退款申请",
+  escalate: "买家已申请客服介入",
+  resolve_refund: "客服已同意退款",
+  resolve_resume: "客服已驳回退款，恢复待收货",
+};
+
+export async function handleRefund(
+  user: { id: string; name: string; role: string },
+  orderId: string,
+  input: { action: keyof typeof refundTitles; reason?: string; requestedAt?: string },
+) {
+  const { action, reason } = input;
+  const arbitration = action === "resolve_refund" || action === "resolve_resume";
+  if (arbitration && user.role !== "admin") throw new AppError("仅客服可裁决", 403);
+  const outcome = await getDb().transaction(async (tx) => {
+    const { order, listingTitle, conversation } = await lockOrderAndConversation(tx, orderId, user.id, arbitration);
+    const participant = orderRoleForUser(order, user.id);
+    if (arbitration && participant) throw new AppError("不能裁决自己的交易", 403);
+    const role = arbitration ? "admin" : participant;
+    if (order.paymentMode !== "balance" || !role || !canPerformOrderAction(order.status, action, role)) {
+      throw new AppError("当前无法执行此操作，请刷新订单", 409);
+    }
+    if (action !== "request" && action !== "refund" && input.requestedAt !== order.refundRequestedAt?.toISOString()) {
+      throw new AppError("退款申请已变更，请刷新订单", 409);
+    }
+    if (action === "escalate" && !canEscalate(order.status, order.refundRequestedAt)) {
+      throw new AppError("卖家拒绝或申请满 48 小时后可申请客服介入", 409);
+    }
+    if ((action === "request" || action === "decline" || arbitration) && !reason) {
+      throw new AppError("请填写原因", 422);
+    }
+    const status = nextOrderStatus(order.status, action);
+    const now = new Date();
+    if (status === "refunded") {
+      await creditOrder(tx, order, listingTitle, "refund");
+      await tx.update(listings).set({
+        status: sql`if(${listings.status} = 'sold', 'active', ${listings.status})`, soldAt: null, updatedAt: now,
+      }).where(eq(listings.id, order.listingId));
+    }
+    if (arbitration) {
+      await tx.insert(auditLogs).values({
+        id: randomUUID(), adminId: user.id, action, targetType: "order", targetId: orderId, detail: reason,
+      });
+    }
+    await tx.update(meetupOrders).set({
+      status, updatedAt: now,
+      ...(action === "request" && { refundReason: reason, refundRequestedAt: now, sellerReply: null, resolution: null }),
+      ...(action === "decline" && { sellerReply: reason }),
+      ...(action === "withdraw" && { refundReason: null, sellerReply: null, refundRequestedAt: null }),
+      ...(arbitration && { resolution: reason }),
+    }).where(eq(meetupOrders.id, orderId));
+
+    const title = refundTitles[action];
+    const content = `「${listingTitle}」${title}${reason ? "，原因：" + reason : ""}。` +
+      (status === "refunded" ? `${formatPrice(order.paidCents!)} 已退回买家余额。` : "款项继续冻结。");
+    const message = await appendMessage(tx, {
+      conversation, senderId: user.id, type: "system", content, senderName: user.name,
+    });
+    return { order, conversation, message, title, status };
+  });
+  const participantIds = [outcome.order.buyerId, outcome.order.sellerId];
+  await dispatchEffect({
+    orderId, participantIds, conversation: outcome.conversation, message: outcome.message,
+    notifications: participantIds.filter(id => id !== user.id).map(userId => ({
+      userId, type: "order", title: outcome.title, body: outcome.message.content.slice(0, 300),
+    })),
+  });
+  return outcome.status;
 }
 
 export async function reviewMeetupOrder(
@@ -592,6 +680,7 @@ export async function reviewMeetupOrder(
 import { getReputationsForUsers } from "./reputation";
 
 export type OrderListDTO = {
+  conversationId: string | null;
   id: string;
   listingId: string;
   listingTitle: string;
@@ -602,6 +691,10 @@ export type OrderListDTO = {
   paymentMode: "meetup" | "balance";
   paidCents: number | null;
   paidAt: string | null;
+  refundReason: string | null;
+  refundRequestedAt: string | null;
+  sellerReply: string | null;
+  resolution: string | null;
   meetupAt: string;
   meetupSpot: string;
   note: string;
@@ -630,12 +723,18 @@ export async function getOrdersForUser(userId: string): Promise<OrderListDTO[]> 
   const rows = await db
     .select({
       order: meetupOrders,
+      conversationId: conversations.id,
       listingTitle: listings.title,
       listingImage: sql<string | null>`(select url from listing_images li where li.listing_id = ${listings.id} order by li.sort_order asc limit 1)`,
       priceCents: listings.priceCents,
     })
     .from(meetupOrders)
     .innerJoin(listings, eq(meetupOrders.listingId, listings.id))
+    .leftJoin(conversations, and(
+      eq(conversations.listingId, meetupOrders.listingId),
+      eq(conversations.buyerId, meetupOrders.buyerId),
+      eq(conversations.sellerId, meetupOrders.sellerId),
+    ))
     .where(or(eq(meetupOrders.buyerId, userId), eq(meetupOrders.sellerId, userId)))
     .orderBy(desc(meetupOrders.createdAt));
 
@@ -666,7 +765,7 @@ export async function getOrdersForUser(userId: string): Promise<OrderListDTO[]> 
     reviewRows.filter((r) => r.reviewerId !== userId).map((r) => [r.orderId, r]),
   );
 
-  return rows.map(({ order, listingTitle, listingImage, priceCents }) => {
+  return rows.map(({ order, conversationId, listingTitle, listingImage, priceCents }) => {
     const role = order.buyerId === userId ? ("buyer" as const) : ("seller" as const);
     const counterpartId = role === "buyer" ? order.sellerId : order.buyerId;
     const myReview = userReviewMap.get(order.id);
@@ -676,6 +775,7 @@ export async function getOrdersForUser(userId: string): Promise<OrderListDTO[]> 
     const status = order.status as OrderStatus;
     return {
       id: order.id,
+      conversationId,
       listingId: order.listingId,
       listingTitle,
       listingImage,
@@ -684,6 +784,10 @@ export async function getOrdersForUser(userId: string): Promise<OrderListDTO[]> 
       role,
       paymentMode: order.paymentMode === "balance" ? ("balance" as const) : ("meetup" as const),
       paidCents: order.paidCents,
+      refundReason: order.refundReason,
+      refundRequestedAt: order.refundRequestedAt?.toISOString() ?? null,
+      sellerReply: order.sellerReply,
+      resolution: order.resolution,
       paidAt: order.paidAt ? order.paidAt.toISOString() : null,
       meetupAt: order.meetupAt.toISOString(),
       meetupSpot: order.meetupSpot,

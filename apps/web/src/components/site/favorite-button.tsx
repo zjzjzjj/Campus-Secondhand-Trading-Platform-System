@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Heart } from "lucide-react";
 import { toast } from "sonner";
@@ -21,7 +21,9 @@ export function FavoriteButton({
 }) {
   const [favorited, setFavorited] = useState(initialFavorited);
   const [count, setCount] = useState(initialCount ?? 0);
+  const [animated, setAnimated] = useState(false);
   const [pending, setPending] = useState(false);
+  useEffect(() => setFavorited(initialFavorited), [initialFavorited]);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -42,6 +44,7 @@ export function FavoriteButton({
         toast.error(json.error ?? "操作失败，请重试");
         return;
       }
+      setAnimated(json.data.favorited);
       setFavorited(json.data.favorited);
       setCount(json.data.count);
       toast.success(json.data.favorited ? "已加入收藏" : "已取消收藏");
@@ -59,14 +62,15 @@ export function FavoriteButton({
         type="button"
         onClick={toggle}
         aria-label={favorited ? "取消收藏" : "收藏"}
-        aria-pressed={favorited}
+        disabled={pending} aria-pressed={favorited}
         className={cn(
           "grid h-9 w-9 place-items-center rounded-full border border-white/70 bg-paper/90 text-ink-soft shadow-soft backdrop-blur transition hover:scale-105 hover:bg-paper",
           pending && "opacity-60",
+          animated && "favorite-pulse",
           className,
         )}
       >
-        <Heart className={cn("h-[17px] w-[17px]", favorited && "fill-coral text-coral")} />
+        <Heart className={cn("h-[17px] w-[17px] motion-safe:transition-transform", favorited && "fill-coral text-coral")} />
       </button>
     );
   }

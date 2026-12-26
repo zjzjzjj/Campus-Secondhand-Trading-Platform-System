@@ -85,15 +85,16 @@
 | --- | --- | --- | --- | --- |
 | GET | `/api/orders` | 登录 | 当前用户作为买家或卖家的交易订单列表（含 `paymentMode`、`paidCents`、`paidAt`）；查询前惰性回收超时面交订单 | — |
 | POST | `/api/orders` | 已认证 | 申请面交；同一商品并发仅 1 个成功 | `{ listingId, meetupAt, meetupSpot, note? }` |
-| POST | `/api/orders/purchase` | 已认证、未封禁 | 余额直购：事务内锁定商品行与买卖双方用户行，校验余额后扣减买家余额、增加卖家余额并写双方流水；商品立即置为已售出，订单进入 `paid`（待收货），同时创建/复用会话写入系统消息；同一用户 10 分钟最多 20 次 | `{ listingId, note? }`（`note` 选填，最多 200 字） |
-| POST | `/api/orders/[id]/confirm` | 卖家 | 确认面交订单并生成交接码 | — |
+| POST | `/api/orders/purchase` | 已认证、未封禁 | 余额支付扣除买家余额，商品锁定为已卖出，创建 `balance_pending` 订单。卖家尚未到账。同一用户 10 分钟最多 20 次 | `{ listingId, note? }`（`note` 选填，最多 200 字） |
+| POST | `/api/orders/[id]/confirm` | 卖家 | 确认面交订单，或将余额订单从 `balance_pending` 转为 `frozen` | — |
 | POST | `/api/orders/[id]/reject` | 卖家 | 拒绝待确认申请，订单取消、商品恢复在售 | — |
 | POST | `/api/orders/[id]/cancel` | 买卖双方 | 取消待确认或待面交订单（`paid` 待收货订单不可取消） | `{ reason? }` |
 | POST | `/api/orders/[id]/complete` | 卖家 | 输入买家出示的交接码完成面交，商品置为已售 | `{ code }` |
-| POST | `/api/orders/[id]/receive` | 买家 | 余额直购订单确认收货：仅 `paymentMode=balance` 且 `status=paid` 可调用，订单变为 `completed`，卖家信用分 +1 | — |
+| POST | `/api/orders/[id]/receive` | 买家 | 确认收货。将 `frozen` 订单实付金额结算给卖家，旧 `paid` 订单只完成交易，卖家信用分 +1 | — |
+| POST | `/api/orders/[id]/refund` | 买卖双方或客服 | 按当前状态和操作者校验退款动作 | `{ action, reason?, requestedAt? }` |
 | POST | `/api/orders/[id]/review` | 买卖双方 | 完成后评价，每方一次（面交与余额直购订单通用） | `{ rating: 1-5, content? }` |
 
-`meetupAt` 需晚于当前时间至少 10 分钟且在 14 天以内。订单状态为 `pending_seller / confirmed / paid / completed / cancelled / expired`。订单 DTO 仅在面交订单 `status=confirmed` 且请求者为买家时包含 `handoverCode`；余额直购订单任何阶段与卖家接口均不返回明文交接码。`priceCents` 对有实付金额的订单取 `paidCents`。余额直购接口错误码：余额不足返回 402 并提示差额，自己购买、已售出、已被预约、已有进行中订单或重复购买返回 409。
+`meetupAt` 需晚于当前时间至少 10 分钟且在 14 天以内。新余额订单依次进入 `balance_pending → frozen → completed`。订单 DTO 仅在面交订单 `status=confirmed` 且请求者为买家时包含 `handoverCode`；余额直购订单任何阶段与卖家接口均不返回明文交接码。`priceCents` 对有实付金额的订单取 `paidCents`。余额直购接口错误码：余额不足返回 402 并提示差额，自己购买、已售出、已被预约、已有进行中订单或重复购买返回 409。
 
 `POST /api/orders/purchase` 成功返回 `{ id, status: "paid", priceCents, conversationId }`；`POST /api/orders/[id]/receive` 成功返回 `{ id, status: "completed" }`。支付成功后商品立即 `sold` 并从逛闲置检索中移除，双方通过站内会话协商线下交付，买家确认收货后交易完成并可互评。
 
@@ -154,9 +155,9 @@
 | POST | `/api/wallet/recharge` | 登录，未封禁 | 演示充值：事务内锁定用户行、累加 `users.balance_cents` 并写入 `recharge` 正数流水；同一用户 10 分钟最多 20 次 | `{ amountYuan }`（1–5000 元，最多两位小数） |
 | POST | `/api/wallet/withdraw` | 登录，未封禁 | 演示提现：事务内锁定用户行、校验可用余额后扣减并写入 `withdraw` 负数流水；同一用户 10 分钟最多 20 次 | `{ amountYuan }`（1–5000 元，最多两位小数） |
 
-`GET /api/wallet` 返回 `{ balanceCents, transactions: [{ id, type, amountCents, balanceAfterCents, description, createdAt }] }`。充值与提现成功返回 `{ balanceCents, transaction }`，提现超过可用余额返回 422「可用余额不足，无法提现」。
+`GET /api/wallet` 返回 `{ balanceCents, transactions: [{ id, orderId, type, amountCents, balanceAfterCents, description, createdAt }] }`。充值与提现成功返回 `{ balanceCents, transaction }`，提现超过可用余额返回 422「可用余额不足，无法提现」。
 
-余额流水类型：`recharge`（演示充值，正数）、`gift`（平台赠送，正数）、`payment`（余额购买扣款，负数）、`refund`（退款）、`adjust`（调整）、`income`（售出闲置货款，正数）、`withdraw`（演示提现，负数）。余额直购产生的扣款、入账与流水均为真实落库；充值与提现仅作演示，不接入真实支付渠道或银行卡，不产生真实扣款或打款。支付后的待收货订单不支持取消或退款。
+余额流水类型：`recharge`（演示充值，正数）、`gift`（平台赠送，正数）、`payment`（余额购买扣款，负数）、`refund`（退款）、`adjust`（调整）、`income`（售出闲置货款，正数）、`withdraw`（演示提现，负数）。余额直购产生的扣款、入账与流水均为真实落库；充值与提现仅作演示，不接入真实支付渠道或银行卡，不产生真实扣款或打款。新订单按下列规则退款。
 
 ## 实时服务内部接口
 
@@ -180,3 +181,9 @@
 ```json
 { "ok": false, "error": "你还没有完成校园认证，暂时不能发布闲置" }
 ```
+### 余额订单退款
+
+- 卖家确认前买家提交 `refund`，直接全额退回。卖家确认后买家使用 `request` 并提供原因，进入 `refund_pending`。
+- 其余动作传入原订单的 `refundRequestedAt` 作为 `requestedAt`，用于拒绝过期申请。卖家使用 `approve` 或 `decline`，拒绝必须附理由。买家使用 `withdraw` 撤回。拒绝后卖家仍可同意。
+- 买家在卖家拒绝或申请满 48 小时后可用 `escalate` 进入 `disputed`。非交易参与方管理员附理由提交 `resolve_refund` 或 `resolve_resume`。前者全额退款，后者恢复待收货。
+- 最终退款为 `refunded`。协商与仲裁期间不得确认收货。已完成和旧版已结算订单不支持上述动作。

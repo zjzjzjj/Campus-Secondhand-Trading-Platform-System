@@ -29,6 +29,13 @@
       "when": 1798131398069,
       "tag": "0003_balance_purchase",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1798165247276,
+      "tag": "0004_order_escrow",
+      "breakpoints": true
     }
   ]
 }

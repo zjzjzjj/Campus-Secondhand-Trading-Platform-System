@@ -8,7 +8,7 @@ const config: Config = {
         ink: {
           DEFAULT: "#15241d",
           soft: "#32453b",
-          muted: "#6b7b72",
+          muted: "#596b61",
         },
         forest: {
           50: "#f1f6f2",
@@ -19,12 +19,12 @@ const config: Config = {
           500: "#4d7f62",
           600: "#3a664e",
           700: "#2e513f",
-          800: "#264134",
+          800: "#1d493b",
           900: "#1d352b",
           950: "#102019",
         },
-        cream: "#f5f2e9",
-        paper: "#fffdf8",
+        cream: "#fbfcfa",
+        paper: "#ffffff",
         lime: {
           DEFAULT: "#d8f28b",
           dark: "#c4e36b",

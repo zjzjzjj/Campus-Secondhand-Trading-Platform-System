@@ -27,7 +27,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
             <AlertCircle className="h-7 w-7" />
           </span>
           <h1 className="mt-4 font-display text-2xl font-extrabold text-ink">
-            {listing.status === "reserved" ? "这件闲置正在面交流程中" : "已售出的闲置不能编辑"}
+            {listing.status === "reserved" ? "这件闲置正在面交流程中" : "已卖出的闲置不能编辑"}
           </h1>
           <p className="mt-2 text-sm leading-6 text-ink-muted">
             {listing.status === "reserved"

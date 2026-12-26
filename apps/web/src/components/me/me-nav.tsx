@@ -16,7 +16,7 @@ const items = [
 export function MeNav() {
   const pathname = usePathname();
   return (
-    <nav className="mt-5 flex gap-1 overflow-x-auto rounded-2xl border border-forest-900/10 bg-paper/80 p-1.5 no-scrollbar">
+    <nav className="mt-5 grid grid-cols-5 gap-0.5 rounded-2xl border border-forest-900/10 bg-paper p-1 sm:flex sm:gap-1 sm:p-1.5">
       {items.map((item) => {
         const active = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
         const Icon = item.icon;
@@ -24,13 +24,16 @@ export function MeNav() {
           <Link
             key={item.href}
             href={item.href}
+            aria-current={active ? "page" : undefined}
+            aria-label={item.label}
             className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition",
+              "inline-flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-medium transition sm:flex-row sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm",
               active ? "bg-forest-800 text-paper shadow-sm" : "text-ink-soft hover:bg-forest-50",
             )}
           >
             <Icon className="h-4 w-4" />
-            {item.label}
+            <span className="sm:hidden">{item.label.slice(-2)}</span>
+            <span className="hidden sm:inline">{item.label}</span>
           </Link>
         );
       })}

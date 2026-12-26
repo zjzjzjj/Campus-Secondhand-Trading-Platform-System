@@ -41,7 +41,7 @@ export default async function CommunityPostPage({ params }: { params: Promise<{ 
   const isOwner = user?.id === post.author.id;
   const listing = post.listing;
   const listingStatusLabel =
-    listing?.status === "active" ? "在售" : listing?.status === "reserved" ? "已预约" : listing?.status === "sold" ? "已售出" : "";
+    listing?.status === "active" ? "在售" : listing?.status === "reserved" ? "已预约" : listing?.status === "sold" ? "已卖出" : "";
 
   return (
     <div className="container-page pt-5 sm:pt-7">

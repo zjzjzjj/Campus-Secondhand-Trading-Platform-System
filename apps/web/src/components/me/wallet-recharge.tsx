@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Loader2, Plus, ShieldCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +8,7 @@ import { cn, yuan } from "@/lib/utils";
 
 export type WalletTransactionItem = {
   id: string;
+  orderId?: string | null;
   type: "recharge" | "gift" | "payment" | "refund" | "adjust" | "income" | "withdraw";
   amountCents: number;
   balanceAfterCents: number;
@@ -27,9 +29,12 @@ const TYPE_LABEL: Record<WalletTransactionItem["type"], string> = {
 };
 
 export function WalletRecharge({
+  orderId, unsettled,
   initialBalanceCents,
   initialTransactions,
 }: {
+  orderId?: string;
+  unsettled: { buying: number; selling: number };
   initialBalanceCents: number;
   initialTransactions: WalletTransactionItem[];
 }) {
@@ -62,7 +67,7 @@ export function WalletRecharge({
       const json = await response.json().catch(() => ({}));
       if (!response.ok || !json.ok) throw new Error(json.error ?? "充值失败，请稍后再试");
       setBalanceCents(json.data.balanceCents);
-      setTransactions((current) => [json.data.transaction as WalletTransactionItem, ...current]);
+      if (!orderId) setTransactions((current) => [json.data.transaction as WalletTransactionItem, ...current]);
       toast.success(`演示充值 ${yuan(json.data.transaction.amountCents)} 成功`);
     } catch (err) {
       const message = err instanceof Error ? err.message : "充值失败，请稍后再试";
@@ -97,7 +102,7 @@ export function WalletRecharge({
       const json = await response.json().catch(() => ({}));
       if (!response.ok || !json.ok) throw new Error(json.error ?? "提现失败，请稍后再试");
       setBalanceCents(json.data.balanceCents);
-      setTransactions((current) => [json.data.transaction as WalletTransactionItem, ...current]);
+      if (!orderId) setTransactions((current) => [json.data.transaction as WalletTransactionItem, ...current]);
       toast.success(`演示提现 ${yuan(Math.abs(json.data.transaction.amountCents))} 成功`);
     } catch (err) {
       const message = err instanceof Error ? err.message : "提现失败，请稍后再试";
@@ -109,9 +114,9 @@ export function WalletRecharge({
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-5">
-        <section className="relative overflow-hidden rounded-[28px] bg-[linear-gradient(125deg,#0e2d21_0%,#1a4b36_52%,#356f4f_100%)] p-5 text-paper shadow-[0_22px_48px_-26px_rgba(14,45,33,0.7)] sm:p-7">
+        <section className="relative overflow-hidden rounded-[22px] bg-[linear-gradient(125deg,#163932_0%,#115748_52%,#265671_100%)] p-4 text-paper shadow-[0_22px_48px_-26px_rgba(14,45,33,0.7)] sm:p-7">
           <div
             className="pointer-events-none absolute -right-10 -top-16 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(214,214,116,0.42),transparent_68%)] blur-2xl"
             aria-hidden
@@ -125,16 +130,25 @@ export function WalletRecharge({
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] text-lime backdrop-blur">
                 <Wallet className="h-3.5 w-3.5" /> 账户余额 · 演示模式
               </span>
-              <p className="mt-4 text-xs text-paper/60">当前可用余额（元）</p>
-              <p className="mt-1 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
+              <p className="mt-4 text-xs text-paper/85">当前可用余额（元）</p>
+              <p className="mt-1 font-display break-all text-3xl font-extrabold tracking-tight min-[390px]:text-4xl sm:text-5xl">
                 {yuan(balanceCents)}
               </p>
             </div>
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-lime ring-1 ring-white/15">
+            <span className="hidden h-12 w-12 shrink-0 sm:grid place-items-center rounded-2xl bg-white/10 text-lime ring-1 ring-white/15">
               <Wallet className="h-6 w-6" />
             </span>
           </div>
 
+          <div className="relative mt-5 grid grid-cols-2 gap-2 border-t border-white/20 pt-4">
+            {(["buying", "selling"] as const).map(role => (
+              <Link key={role} href={`/orders?tab=${role}&funds=pending`} className="text-xs text-white/90 hover:underline">
+                {role === "buying" ? "已支付待处理" : "卖家待结算"} ↗
+                <span className="mt-1 block text-lg font-semibold tabular-nums">{yuan(unsettled[role])}</span>
+              </Link>
+            ))}
+          </div>
+          <p className="relative mt-1 text-xs text-white/80">以上款项不计入可提现余额。</p>
           <div className="relative mt-6 rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="min-w-0 flex-1">
@@ -160,13 +174,13 @@ export function WalletRecharge({
                 type="button"
                 disabled={loading}
                 onClick={() => void recharge(Number(amount))}
-                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-lime px-5 text-sm font-bold text-forest-950 transition hover:bg-[#e4e38a] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#a7f6d8] px-5 text-sm font-bold text-forest-950 transition hover:bg-[#b2f7ed] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 {loading ? "处理中…" : "演示充值"}
               </button>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 min-[380px]:grid-cols-4">
               {QUICK_AMOUNTS.map((value) => (
                 <button
                   key={value}
@@ -176,7 +190,7 @@ export function WalletRecharge({
                     setAmount(String(value));
                     void recharge(value);
                   }}
-                  className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-paper/85 transition hover:border-lime/50 hover:bg-white/15 disabled:opacity-50"
+                  className="min-h-11 rounded-xl border border-white/15 bg-white/[0.06] px-1 py-1.5 text-xs font-medium text-paper/85 transition hover:border-lime/50 hover:bg-white/15 disabled:opacity-50"
                 >
                   充 ¥{value}
                 </button>
@@ -189,9 +203,9 @@ export function WalletRecharge({
             ) : null}
           </div>
 
-          <p className="relative mt-4 flex items-start gap-2 text-[11px] leading-5 text-paper/60">
+          <p className="relative mt-4 flex items-start gap-2 text-xs leading-5 text-paper/85">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-lime/80" />
-            余额可直接用于购买站内闲置，支付成功后款项实时进入卖家余额；充值与提现均为演示功能，不接入真实支付，不会产生真实扣款或打款。
+            余额可直接用于购买站内闲置，买家确认收货后款项才进入卖家余额；充值与提现均为演示功能，不接入真实支付，不会产生真实扣款或打款。
           </p>
         </section>
 
@@ -235,7 +249,7 @@ export function WalletRecharge({
               {withdrawLoading ? "处理中…" : "演示提现"}
             </button>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2 min-[380px]:grid-cols-4">
             {WITHDRAW_QUICK_AMOUNTS.map((value) => (
               <button
                 key={value}
@@ -245,7 +259,7 @@ export function WalletRecharge({
                   setWithdrawAmount(String(value));
                   void withdraw(value);
                 }}
-                className="rounded-full border border-forest-900/10 bg-cream/60 px-3 py-1.5 text-xs font-medium text-ink-soft transition hover:border-forest-500 hover:bg-forest-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-11 rounded-xl border border-forest-900/10 bg-cream/60 px-1 py-1.5 text-xs font-medium text-ink-soft transition hover:border-forest-500 hover:bg-forest-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 提 ¥{value}
               </button>
@@ -258,11 +272,11 @@ export function WalletRecharge({
           ) : null}
         </section>
 
-        <section className="surface p-5 sm:p-6">
+        <section id="ledger" className="surface scroll-mt-20 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-bold text-ink">余额流水</h2>
-              <p className="mt-0.5 text-xs text-ink-muted">最近 30 条充值、提现、货款与交易记录</p>
+              <p className="mt-0.5 text-xs text-ink-muted">{orderId ? <Link className="underline" href="/me/wallet#ledger">订单 {orderId.slice(0,8).toUpperCase()} · 查看全部流水</Link> : "最近 30 条充值、提现、货款与交易记录"}</p>
             </div>
             <span className="rounded-full bg-forest-50 px-2.5 py-1 text-[11px] font-medium text-forest-700">
               共 {transactions.length} 条
@@ -271,7 +285,7 @@ export function WalletRecharge({
 
           {transactions.length === 0 ? (
             <div className="mt-5 rounded-2xl border border-dashed border-forest-900/15 bg-cream/60 px-4 py-10 text-center">
-              <p className="text-sm text-ink-muted">还没有余额流水，先体验一次演示充值吧。</p>
+              <p className="text-sm text-ink-muted">{orderId ? "本单暂无可关联的余额流水。待结算款项在确认收货后入账。" : "还没有余额流水，先体验一次演示充值吧。"}</p>
             </div>
           ) : (
             <ul className="mt-4 divide-y divide-forest-900/8">
@@ -290,7 +304,7 @@ export function WalletRecharge({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-ink">{TYPE_LABEL[item.type] ?? item.type}</p>
                       <p className="mt-0.5 truncate text-[11px] text-ink-muted">
-                        {item.description || "余额变动"} · {new Date(item.createdAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                        {item.orderId ? <Link className="underline" href={`/orders#order-${item.orderId}`}>{item.description.slice(0,-39)} ↗</Link> : item.description || "余额变动"} · {new Date(item.createdAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
@@ -313,7 +327,7 @@ export function WalletRecharge({
           <ul className="mt-3 space-y-3 text-xs leading-5 text-ink-soft">
             <li className="flex gap-2.5">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-forest-500" />
-              余额可直接用于购买闲置，支付时买家余额扣减、卖家余额同步增加，商品立即标记为已售出。
+              余额可直接用于购买闲置，支付时买家余额扣减、商品立即标记为已卖出。卖家确认前可直接退款，确认后款项冻结，退款需经卖家或客服同意。
             </li>
             <li className="flex gap-2.5">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-forest-500" />

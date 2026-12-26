@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,10 +21,24 @@ export function Modal({
   footer?: React.ReactNode;
   size?: "sm" | "md" | "lg";
 }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
+    const trigger = document.activeElement;
+    const element = dialog.current!;
+    const focusable = () => Array.from(element.querySelectorAll<HTMLElement>("button:enabled, input:enabled, a[href], textarea:enabled, select:enabled")).filter(node => node.getClientRects().length);
+    focusable()[0]?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") close.current();
+      if (event.key !== "Tab") return;
+      const nodes = focusable();
+      const first = nodes[0], last = nodes[nodes.length - 1];
+      if (document.activeElement === (event.shiftKey ? first : last) || !element.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
@@ -32,14 +46,16 @@ export function Modal({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
+      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   const widths = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl" };
   return (
     <div
       className="fixed inset-0 z-[80] flex items-end justify-center bg-forest-950/45 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+      ref={dialog}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -49,7 +65,7 @@ export function Modal({
     >
       <div
         className={cn(
-          "max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border border-forest-900/10 bg-paper p-5 shadow-lift sm:rounded-3xl sm:p-6",
+          "max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-forest-900/10 bg-paper p-5 shadow-lift sm:rounded-3xl sm:p-6",
           widths[size],
         )}
       >
